@@ -33,6 +33,12 @@
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
+            @if (activeTab() === 'entry') {
+              <a routerLink="/network/matrix/level/1"
+                class="h-9 px-3 flex items-center text-sm font-medium text-mlm-text border border-mlm-secondary/20 bg-white rounded-lg">
+                Browse levels
+              </a>
+            }
             <button (click)="zoomOut()"
               class="w-9 h-9 flex items-center justify-center border border-mlm-secondary/20 bg-white rounded-lg hover:border-mlm-secondary/40 text-mlm-secondary hover:text-mlm-text transition-colors">
               <i class="pi pi-minus text-xs"></i>

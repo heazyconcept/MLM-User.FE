@@ -6,11 +6,18 @@
         <!-- ─── Header ──────────────────────────────── -->
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
+            <a routerLink="/network/matrix" class="text-sm font-medium text-mlm-primary">
+              Back to matrix chart
+            </a>
             <h1 class="text-xl font-medium text-mlm-text tracking-tight">
-              Level {{ level() }} — Downlines
+              @if (rootUsername()) {
+                {{ rootUsername() }}’s downlines
+              } @else {
+                {{ rootUserId() ? 'Member downlines' : 'Your matrix downlines' }}
+              }
             </h1>
             <p class="mt-1 text-sm text-mlm-secondary">
-              View members placed on level {{ level() }} of your matrix.
+              {{ maxRelativeDepth() === 0 ? 'No deeper levels are available.' : 'Level ' + level() }}
             </p>
           </div>
 
@@ -21,10 +28,12 @@
             <div class="relative">
               <select
                 [ngModel]="level()"
+                [disabled]="maxRelativeDepth() === 0"
+                aria-label="Matrix level"
                 (change)="onLevelChange($event)"
                 class="appearance-none h-9 pl-3 pr-8 text-sm font-medium text-mlm-text bg-white border border-mlm-secondary/20 rounded-lg focus:outline-none focus:ring-1 focus:ring-mlm-primary/20 focus:border-mlm-primary/40 cursor-pointer transition-colors"
               >
-                @for (option of levelOptions; track option) {
+                @for (option of levelOptions(); track option) {
                   <option [value]="option">Level {{ option }}</option>
                 }
               </select>
@@ -48,6 +57,7 @@
 
         @if (errorMessage()) {
           <div class="px-4 py-3 rounded-lg bg-red-50 border border-red-100 text-red-600 text-sm">
+            {{ errorMessage() }}
           </div>
         }
 
@@ -111,7 +121,15 @@
                             {{ user.username.slice(0, 2).toUpperCase() }}
                           </div>
                           <div>
-                            <p class="text-sm font-semibold text-mlm-warm-900">{{ user.username }}</p>
+                            @if (user.id && user.username) {
+                              <a [routerLink]="['/network/matrix/level', 1]"
+                                [queryParams]="{ rootUserId: user.id, username: user.username }"
+                                class="text-sm font-semibold text-mlm-primary hover:underline">
+                                {{ user.username }}
+                              </a>
+                            } @else {
+                              <p class="text-sm font-semibold text-mlm-warm-900">{{ user.username }}</p>
+                            }
                           </div>
                         </div>
                       </td>

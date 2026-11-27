@@ -10,6 +10,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import { NetworkService, MatrixNode, type StageMember, type FlowStageMember } from '../../../services/network.service';
 import { type MatrixFlowStage } from '../../../services/referral.service';
 import { OrganizationChartModule } from 'primeng/organizationchart';
@@ -45,6 +46,7 @@ interface StageTab {
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
     OrganizationChartModule,
     DialogModule,
     TableModule,
@@ -59,6 +61,7 @@ interface StageTab {
 export class MatrixTreeComponent implements OnInit, AfterViewInit {
   private networkService = inject(NetworkService);
   private dialogService = inject(DialogService);
+  private router = inject(Router);
   originalRoot = computed(() => this.networkService.matrixTree());
 
   @ViewChild('matrixViewport', { static: true }) matrixViewport?: ElementRef<HTMLElement>;
@@ -529,8 +532,11 @@ export class MatrixTreeComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    this.mobileZoom.set(1.0);
-    this.loadMatrixRoot(node.username, true);
+    if (!node.id || !node.username) return;
+
+    void this.router.navigate(['/network/matrix/level', 1], {
+      queryParams: { rootUserId: node.id, username: node.username },
+    });
   }
 
   // Navigate back to original root
