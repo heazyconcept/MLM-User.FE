@@ -22,6 +22,42 @@ describe('ReferralService direct referral counts', () => {
     httpMock.verify();
   });
 
+  it('requests the selected matrix branch and reads its maximum relative depth', () => {
+    service.getMatrixLevelUsers({
+      rootUserId: 'member-id',
+      level: 2,
+      limit: 20,
+      offset: 20,
+      search: 'bisi',
+    }).subscribe(({ data }) => {
+      expect(data.maxRelativeDepth).toBe(11);
+      expect(data.pagination.currentOffset).toBe(20);
+    });
+
+    const req = httpMock.expectOne((request) =>
+      request.url === `${baseUrl}/referrals/me/matrix-level`,
+    );
+    expect(req.request.params.keys().sort()).toEqual(['level', 'limit', 'page', 'rootUserId', 'search']);
+    expect(req.request.params.get('rootUserId')).toBe('member-id');
+    expect(req.request.params.get('level')).toBe('2');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('search')).toBe('bisi');
+    req.flush({ data: { maxRelativeDepth: 11, users: [], pagination: { currentPage: 2 } } });
+  });
+
+  it('surfaces a missing matrix branch without requesting the viewer’s downlines', () => {
+    let status: number | undefined;
+    service.getMatrixLevelUsers({ rootUserId: 'missing-member', level: 1 }).subscribe({
+      error: (error) => { status = error.status; },
+    });
+
+    const req = httpMock.expectOne((request) =>
+      request.url === `${baseUrl}/referrals/me/matrix-level`,
+    );
+    req.flush(null, { status: 404, statusText: 'Not Found' });
+    expect(status).toBe(404);
+  });
+
   it('maps referral stats with paid and registered breakdown', () => {
     let captured: ReferralStats | undefined;
     service.getReferralStats().subscribe((result) => {

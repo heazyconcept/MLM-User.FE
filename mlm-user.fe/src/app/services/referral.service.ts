@@ -224,6 +224,7 @@ export interface MatrixLevelResponse {
   status: 'success' | 'error';
   data: {
     levelRequested: number;
+    maxRelativeDepth?: number;
     pagination: MatrixLevelPagination;
     users: MatrixLevelUser[];
   };
@@ -272,6 +273,7 @@ export interface Pending3DrResponse {
 
 export interface MatrixLevelQuery {
   level: number;
+  rootUserId?: string;
   limit?: number;
   offset?: number;
   search?: string;
@@ -612,15 +614,23 @@ export class ReferralService {
       page,
       limit,
     };
+    const rootUserId = query.rootUserId?.trim();
+    if (rootUserId) {
+      params['rootUserId'] = rootUserId;
+    }
 
     if (search) {
       params['search'] = search;
     }
 
-    return this.api
+    const request = this.api
       .get<Record<string, unknown> | Record<string, unknown>[]>('referrals/me/matrix-level', params)
+      .pipe(map((res) => this.normalizeMatrixLevelResponse(res, level, limit, offset)));
+
+    if (rootUserId) return request;
+
+    return request
       .pipe(
-        map((res) => this.normalizeMatrixLevelResponse(res, level, limit, offset)),
         catchError((error) => {
           if (error?.status === 404) {
             const networkParams: Record<string, string | number> = {
@@ -1245,11 +1255,15 @@ export class ReferralService {
         : totalPages > 0 && currentPage > 0
           ? currentPage < totalPages
           : currentOffset + users.length < totalRecords;
+    const maxRelativeDepth = this.readNumber(data['maxRelativeDepth'] ?? -1, -1);
 
     return {
       status: 'success',
       data: {
         levelRequested: level,
+        ...(Number.isInteger(maxRelativeDepth) && maxRelativeDepth >= 0 && maxRelativeDepth <= 13
+          ? { maxRelativeDepth }
+          : {}),
         pagination: {
           totalRecords,
           currentOffset,

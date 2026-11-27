@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 
@@ -8,7 +8,7 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { StatusBadgeComponent } from '../../../components/status-badge/status-badge.component';
 import { ReferralService, type DownlineItem, type MatrixLevelUser } from '../../../services/referral.service';
 import { formatMemberPhone, memberPhoneTelHref } from '../../../utils/member-phone.util';
-import { finalize } from 'rxjs/operators';
+import { distinctUntilChanged, filter, finalize, map, startWith } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
@@ -35,6 +35,9 @@ export class MatrixLevelComponent implements OnInit {
   private requestVersion = 0;
 
   level = signal<number>(1);
+  readonly rootUserId = signal('');
+  readonly rootUsername = signal('');
+  readonly maxRelativeDepth = signal(13);
   limit = signal<number>(20);
   offset = signal<number>(0);
   isLoading = signal<boolean>(false);
@@ -48,7 +51,9 @@ export class MatrixLevelComponent implements OnInit {
   readonly formatMemberPhone = formatMemberPhone;
   readonly memberPhoneTelHref = memberPhoneTelHref;
 
-  readonly levelOptions = Array.from({ length: 13 }, (_, index) => index + 1);
+  readonly levelOptions = computed(() =>
+    Array.from({ length: this.maxRelativeDepth() }, (_, index) => index + 1),
+  );
   readonly pageSizeOptions = [10, 20, 50];
   readonly skeletonRows: MatrixLevelUser[] = Array.from({ length: 6 }, (_, index) => ({
     id: `skeleton-${index}`,
@@ -70,12 +75,32 @@ export class MatrixLevelComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDownlines();
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const levelParam = params.get('level');
-      const level = this.clampLevel(levelParam);
+    this.destroyRef.onDestroy(() => {
+      if (this.debounceHandle !== null) clearTimeout(this.debounceHandle);
+    });
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => ({
+        level: this.clampLevel(this.route.snapshot.paramMap.get('level')),
+        rootUserId: this.route.snapshot.queryParamMap.get('rootUserId')?.trim() ?? '',
+        username: this.route.snapshot.queryParamMap.get('username')?.trim() ?? '',
+      })),
+      distinctUntilChanged((previous, current) =>
+        previous.level === current.level &&
+        previous.rootUserId === current.rootUserId &&
+        previous.username === current.username,
+      ),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ level, rootUserId, username }) => {
+      if (rootUserId !== this.rootUserId()) {
+        this.maxRelativeDepth.set(13);
+        this.searchQuery.set('');
+      }
+      this.rootUserId.set(rootUserId);
+      this.rootUsername.set(rootUserId ? username : '');
       this.level.set(level);
       this.offset.set(0);
-      this.searchQuery.set('');
       if (this.debounceHandle) {
         clearTimeout(this.debounceHandle);
         this.debounceHandle = null;
@@ -90,7 +115,9 @@ export class MatrixLevelComponent implements OnInit {
       return;
     }
 
-    this.router.navigate(['/network/matrix/level', value]);
+    void this.router.navigate(['/network/matrix/level', value], {
+      queryParamsHandling: 'preserve',
+    });
   }
 
   onSearchInput(event: Event): void {
@@ -146,11 +173,13 @@ export class MatrixLevelComponent implements OnInit {
     this.referralService
       .getMatrixLevelUsers({
         level: this.level(),
+        rootUserId: this.rootUserId() || undefined,
         limit: this.limit(),
         offset: this.offset(),
         search: this.searchQuery().trim() || undefined
       })
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           if (requestId === this.requestVersion) {
             this.isLoading.set(false);
@@ -161,6 +190,7 @@ export class MatrixLevelComponent implements OnInit {
         next: (response) => {
           if (requestId !== this.requestVersion) return;
 
+          this.maxRelativeDepth.set(response.data.maxRelativeDepth ?? this.maxRelativeDepth());
           this.users.set(response.data.users);
           this.totalRecords.set(response.data.pagination.totalRecords);
           this.hasNext.set(response.data.pagination.hasNext);
@@ -238,6 +268,8 @@ export class MatrixLevelComponent implements OnInit {
   }
 
   getLevelLabel(user: MatrixLevelUser): string {
+    if (this.rootUserId()) return `Level ${this.level()}`;
+
     const downline = this.downlineMap().get(user.id);
     const stageValue = downline?.stage ?? user.stage;
     if (typeof stageValue === 'string' && /entry\s*level/i.test(stageValue)) {
