@@ -32,7 +32,9 @@ export type LegacyHistoryKind =
   | 'MONTHLY_COMMISSION'
   | 'SUCCESSLINE_MONTHLY_BONUS'
   | 'WITHDRAWAL'
-  | 'TRANSFER';
+  | 'TRANSFER'
+  | 'ADMIN_ADJUSTMENT'
+  | 'FUND';
 
 export type LegacyHistoryDirection = 'CREDIT' | 'DEBIT';
 export type LegacyHistoryFilter = 'ALL' | 'MEMBERSHIP' | 'ACCOUNT';

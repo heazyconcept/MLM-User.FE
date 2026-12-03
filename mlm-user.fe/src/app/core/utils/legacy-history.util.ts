@@ -118,6 +118,16 @@ export function mapLegacyHistoryResponse(
 
 export function classifyLedgerKind(description: string): LegacyHistoryKind {
   const text = description.toLowerCase();
+  if (
+    text.includes('admin credit') ||
+    text.includes('admin debit') ||
+    text.includes('admin adjustment reversal')
+  ) {
+    return 'ADMIN_ADJUSTMENT';
+  }
+  if (text.includes('funded legacy cashout') || text.includes('bank transfer to legacy cashout')) {
+    return 'FUND';
+  }
   if (text.includes('successline bonus') && text.includes('instant')) {
     return 'SUCCESSLINE_INSTANT_BONUS';
   }
@@ -133,7 +143,7 @@ export function classifyLedgerKind(description: string): LegacyHistoryKind {
   if (text.includes('withdrawal')) {
     return 'WITHDRAWAL';
   }
-  if (text.startsWith('move to')) {
+  if (text.startsWith('move to') || text.includes('transfer from')) {
     return 'TRANSFER';
   }
   return 'INSTANT_COMMISSION';

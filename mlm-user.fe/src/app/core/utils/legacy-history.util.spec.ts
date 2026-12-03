@@ -78,6 +78,18 @@ describe('ledgerItemToHistoryItem', () => {
     expect(transfer.kind).toBe('TRANSFER');
     expect(transfer.title).toBe('Move to Legacy product voucher');
   });
+
+  it('classifies admin adjustment ledger rows', () => {
+    const admin = ledgerItemToHistoryItem({
+      id: '3',
+      date: '2026-09-23T16:00:00.000Z',
+      description: 'Admin credit to Legacy cashout: Goodwill',
+      type: 'Credit',
+      amount: 1000,
+      currency: 'NGN',
+    });
+    expect(admin.kind).toBe('ADMIN_ADJUSTMENT');
+  });
 });
 
 describe('mergeLegacyHistoryItems', () => {
