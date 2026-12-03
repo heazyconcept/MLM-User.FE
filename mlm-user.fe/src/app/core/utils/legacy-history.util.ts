@@ -251,3 +251,22 @@ export function membershipHistoryTitle(
 export function legacyHistoryAmountPrefix(direction: LegacyHistoryItem['direction']): string {
   return direction === 'CREDIT' ? '+' : '−';
 }
+
+const LEGACY_HISTORY_CATEGORY_LABELS: Record<LegacyHistoryKind, string> = {
+  JOIN: 'Membership',
+  UPGRADE: 'Membership',
+  REACTIVATE: 'Membership',
+  SEED: 'Membership',
+  INSTANT_COMMISSION: 'Commission',
+  MONTHLY_COMMISSION: 'Commission',
+  SUCCESSLINE_INSTANT_BONUS: 'Successline bonus',
+  SUCCESSLINE_MONTHLY_BONUS: 'Successline bonus',
+  WITHDRAWAL: 'Withdrawal',
+  TRANSFER: 'Transfer',
+  ADMIN_ADJUSTMENT: 'Admin adjustment',
+  FUND: 'Funding',
+};
+
+export function legacyHistoryCategoryLabel(kind: LegacyHistoryKind): string {
+  return LEGACY_HISTORY_CATEGORY_LABELS[kind] ?? 'Legacy account';
+}
