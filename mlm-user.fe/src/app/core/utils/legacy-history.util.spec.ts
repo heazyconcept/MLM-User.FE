@@ -3,9 +3,16 @@ import {
   classifyLedgerKind,
   filterLegacyHistoryItems,
   ledgerItemToHistoryItem,
+  legacyHistoryCategoryLabel,
   mapLegacyHistoryResponse,
   mergeLegacyHistoryItems,
 } from './legacy-history.util';
+
+describe('legacyHistoryCategoryLabel', () => {
+  it('maps admin rows to Admin adjustment', () => {
+    expect(legacyHistoryCategoryLabel('ADMIN_ADJUSTMENT')).toBe('Admin adjustment');
+  });
+});
 
 describe('mapLegacyHistoryResponse', () => {
   it('maps backend events[] into frontend items[]', () => {
