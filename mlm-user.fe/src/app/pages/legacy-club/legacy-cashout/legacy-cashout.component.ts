@@ -80,11 +80,21 @@ type ActionStep = 'form' | 'pin';
 
       <div class="flex max-w-4xl flex-col gap-8">
         <app-legacy-panel>
-          <app-legacy-balance-banner
-            label="Available balance"
-            [amount]="money(balance())"
-            [hint]="successlineHint()"
-          />
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <app-legacy-balance-banner
+              class="flex-1 min-w-0"
+              label="Available balance"
+              [amount]="money(balance())"
+              [hint]="successlineHint()"
+            />
+            <span
+              class="shrink-0 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]"
+              [class]="walletStatusChipClass()"
+              role="status"
+            >
+              {{ walletStatusLabel() }}
+            </span>
+          </div>
         </app-legacy-panel>
 
         <app-legacy-add-funds destination="LEGACY_CASHOUT" (transferred)="reload()" />
@@ -429,6 +439,7 @@ export class LegacyCashoutComponent implements OnInit {
   successlineCount = signal(0);
   cashoutUnlocksAt = signal<string | null>(null);
   walletUnlocked = signal(true);
+  walletStatus = signal<'ACTIVE' | 'LOCKED'>('ACTIVE');
   private holdClockTick = signal(0);
   items = signal<LegacyCashoutLedgerItem[]>([]);
   previewItems = computed(() => this.items().slice(0, 3));
@@ -543,7 +554,9 @@ export class LegacyCashoutComponent implements OnInit {
           void this.router.navigate(['/legacy/home']);
           return;
         }
-        this.walletUnlocked.set(me?.legacyCashout?.status !== 'LOCKED');
+        const cashoutStatus = (me?.legacyCashout?.status ?? 'ACTIVE').toUpperCase();
+        this.walletStatus.set(cashoutStatus === 'LOCKED' ? 'LOCKED' : 'ACTIVE');
+        this.walletUnlocked.set(cashoutStatus !== 'LOCKED');
         this.cashoutUnlocksAt.set(me?.cashoutUnlocksAt ?? null);
         this.reload();
       },
@@ -590,6 +603,16 @@ export class LegacyCashoutComponent implements OnInit {
   successlineHint(): string {
     const count = this.successlineCount();
     return `${count} Successline${count === 1 ? '' : 's'} · unlocked`;
+  }
+
+  walletStatusLabel(): string {
+    return this.walletStatus() === 'LOCKED' ? 'Locked' : 'Active';
+  }
+
+  walletStatusChipClass(): string {
+    return this.walletStatus() === 'LOCKED'
+      ? 'bg-red-100 text-red-800'
+      : 'bg-emerald-100 text-emerald-800';
   }
 
   transferTargetLabel(): string {
@@ -811,7 +834,9 @@ export class LegacyCashoutComponent implements OnInit {
       next: (res) => {
         this.balance.set(res.balance);
         this.successlineCount.set(res.directSuccesslineCount);
-        this.walletUnlocked.set(res.walletStatus !== 'LOCKED');
+        const status = (res.walletStatus ?? 'ACTIVE').toUpperCase();
+        this.walletStatus.set(status === 'LOCKED' ? 'LOCKED' : 'ACTIVE');
+        this.walletUnlocked.set(status !== 'LOCKED');
         this.cashoutUnlocksAt.set(res.cashoutUnlocksAt ?? this.legacyClub.me()?.cashoutUnlocksAt ?? null);
         this.legacyClub.applyCashoutHoldFromResponse(res);
         if (this.cashoutHoldActive()) {
