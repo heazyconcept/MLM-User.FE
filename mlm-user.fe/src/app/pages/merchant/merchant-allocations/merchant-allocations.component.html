@@ -394,6 +394,8 @@
             <p class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
               {{ success }}
             </p>
+          } @else if (!isStockRequestAvailable(alloc.productId)) {
+            <p class="text-sm font-semibold text-mlm-secondary">Unavailable for stock requests</p>
           } @else if (hasPendingStockRequest(alloc.productId)) {
             <p
               class="inline-flex min-h-10 items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-amber-700 border border-amber-200"

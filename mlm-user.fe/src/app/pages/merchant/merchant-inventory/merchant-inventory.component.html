@@ -133,8 +133,16 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                   @for (item of inventory(); track item.productId) {
-                    <tr class="hover:bg-gray-50/50 transition-colors">
-                      <td class="py-4 px-4">
+                    <tr
+                      class="hover:bg-gray-50/50 transition-colors"
+                      [class.bg-slate-50/70]="!item.isActive"
+                      [attr.aria-disabled]="!item.isActive ? true : null">
+                      <td class="py-4 px-4 relative">
+                        @if (!item.isActive) {
+                          <div
+                            class="absolute inset-0 z-10 bg-white/40 backdrop-blur-[1px] pointer-events-none"
+                            aria-hidden="true"></div>
+                        }
                         <p class="font-semibold text-mlm-text">{{ item.productName }}</p>
                         @if (item.hasOpenAdjustmentDispute) {
                           <span
@@ -163,9 +171,9 @@
                       <td class="py-4 px-4 text-center">
                         <span
                           class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full {{
-                            getStockStatusClass(item.stockStatus)
+                            getStockStatusClass(item.isActive ? item.stockStatus : null)
                           }}">
-                          {{ getStockStatusLabel(item.stockStatus) }}
+                          {{ item.isActive ? getStockStatusLabel(item.stockStatus) : 'Unavailable' }}
                         </span>
                       </td>
                       <td class="py-4 px-4 text-right">
@@ -211,8 +219,16 @@
             <!-- Mobile / tablet cards -->
             <ul class="lg:hidden space-y-3" role="list">
               @for (item of inventory(); track item.productId) {
-                <li class="rounded-xl border border-gray-100 bg-gray-50/40 p-4 space-y-3">
-                  <div class="flex items-start justify-between gap-3">
+                <li
+                  class="relative rounded-xl border border-gray-100 bg-gray-50/40 p-4 space-y-3 overflow-hidden"
+                  [class.opacity-90]="!item.isActive"
+                  [attr.aria-disabled]="!item.isActive ? true : null">
+                  @if (!item.isActive) {
+                    <div
+                      class="absolute inset-0 z-10 bg-white/45 backdrop-blur-[2px] pointer-events-none"
+                      aria-hidden="true"></div>
+                  }
+                  <div class="relative z-[1] flex items-start justify-between gap-3">
                     <div class="min-w-0 flex-1">
                       <p class="font-semibold text-mlm-text leading-snug break-words">
                         {{ item.productName }}
@@ -232,15 +248,15 @@
                         }
                         <span
                           class="text-[10px] font-semibold px-2 py-0.5 rounded-full {{
-                            getStockStatusClass(item.stockStatus)
+                            getStockStatusClass(item.isActive ? item.stockStatus : null)
                           }}">
-                          {{ getStockStatusLabel(item.stockStatus) }}
+                          {{ item.isActive ? getStockStatusLabel(item.stockStatus) : 'Unavailable' }}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                  <div class="relative z-[1] grid grid-cols-2 gap-2 sm:gap-3">
                     <div class="rounded-lg bg-white border border-gray-100 px-3 py-2.5">
                       <p class="text-[10px] font-bold uppercase text-mlm-secondary tracking-wide">
                         On our records
@@ -260,7 +276,7 @@
                     </div>
                   </div>
 
-                  <div class="flex flex-col gap-2">
+                  <div class="relative z-[1] flex flex-col gap-2">
                     <button
                       type="button"
                       class="w-full min-h-11 text-sm font-semibold py-2.5 rounded-xl border transition-colors"
