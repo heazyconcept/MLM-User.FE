@@ -167,8 +167,8 @@ export class MerchantAllocationsComponent implements OnInit {
 
   readonly canSubmitStockRequest = computed(() => {
     const alloc = this.selectedAllocation();
-    if (!alloc?.productId) return false;
-    if (this.hasPendingStockRequest(alloc.productId)) return false;
+    if (!alloc?.productId || this.hasPendingStockRequest(alloc.productId)) return false;
+    if (!this.isStockRequestAvailable(alloc.productId)) return false;
     const qty = this.stockRequestQuantity();
     return Number.isInteger(qty) && qty >= 1 && qty <= 10000;
   });
@@ -176,6 +176,7 @@ export class MerchantAllocationsComponent implements OnInit {
   ngOnInit(): void {
     this.merchantService.fetchAllocations();
     this.merchantService.fetchStockDisputes();
+    this.merchantService.fetchInventory();
     this.merchantService.fetchStockRequests();
   }
 
@@ -333,9 +334,14 @@ export class MerchantAllocationsComponent implements OnInit {
     return this.pendingStockRequestProductIds().has(productId);
   }
 
+  isStockRequestAvailable(productId: string): boolean {
+    return this.merchantService.inventory().some((item) => item.productId === productId && item.isActive);
+  }
+
   openStockRequestFromHandover(): void {
     const alloc = this.selectedAllocation();
     if (!alloc?.productId || this.hasPendingStockRequest(alloc.productId)) return;
+    if (!this.isStockRequestAvailable(alloc.productId)) return;
 
     this.stockRequestFormError.set(null);
     this.stockRequestSuccessMessage.set(null);
