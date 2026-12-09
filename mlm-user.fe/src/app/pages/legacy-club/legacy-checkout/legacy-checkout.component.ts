@@ -162,6 +162,7 @@ export class LegacyCheckoutComponent implements OnInit {
         availableFrom: null,
         nextPriceEffectiveFrom: null,
         priceStatus: 'active',
+        availableMerchantTypes: [],
       };
       return { productId: line.productId, product, quantity: line.quantity };
     });

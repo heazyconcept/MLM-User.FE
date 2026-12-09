@@ -1,11 +1,16 @@
 import { Injectable, signal, computed, inject, effect } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
-import { Product } from './product.service';
+import { Product, type MerchantCatalogTier } from './product.service';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { UserService } from './user.service';
-import { getUnavailableCartMessage } from '../core/utils/product-catalog.util';
+import {
+  canPurchaseProduct,
+  getUnavailableCartMessage,
+  type ShopPurchaseContext,
+} from '../core/utils/product-catalog.util';
+import { MerchantService } from './merchant.service';
 
 export interface CartLineItem {
   productId: string;
@@ -31,6 +36,7 @@ export class CartService {
   private api = inject(ApiService);
   private authService = inject(AuthService);
   private userService = inject(UserService);
+  private merchantService = inject(MerchantService);
 
   private itemsState = signal<CartLineItem[]>([]);
   private checkoutHintVisibleState = signal(false);
@@ -55,7 +61,7 @@ export class CartService {
   );
   readonly isEmpty = computed(() => this.itemsState().length === 0);
   readonly hasUnavailableItems = computed(() =>
-    this.itemsState().some((line) => !line.product.inStock || !line.product.purchasable),
+    this.itemsState().some((line) => !this.isLinePurchasable(line.product)),
   );
 
   constructor() {
@@ -83,7 +89,7 @@ export class CartService {
   }
 
   addItem(product: Product, quantity = 1): { success: boolean; message?: string } {
-    if (!product.purchasable) {
+    if (!this.isLinePurchasable(product)) {
       return { success: false, message: getUnavailableCartMessage(product) };
     }
 
@@ -400,7 +406,30 @@ export class CartService {
       availableFrom: availableFrom as string | null,
       nextPriceEffectiveFrom,
       priceStatus,
+      availableMerchantTypes: this.mapAvailableMerchantTypes(p),
     };
+  }
+
+  private isLinePurchasable(product: Product): boolean {
+    return canPurchaseProduct(product, this.shopPurchaseContext());
+  }
+
+  private shopPurchaseContext(): ShopPurchaseContext {
+    if (!this.merchantService.isActiveMerchant()) return {};
+    const type = this.merchantService.profile()?.type;
+    if (type === 'REGIONAL' || type === 'NATIONAL' || type === 'GLOBAL') {
+      return { activeMerchantTier: type };
+    }
+    return {};
+  }
+
+  private mapAvailableMerchantTypes(p: Record<string, unknown>): MerchantCatalogTier[] {
+    const raw = p['availableMerchantTypes'] ?? p['available_merchant_types'] ?? [];
+    if (!Array.isArray(raw)) return [];
+    const allowed: MerchantCatalogTier[] = ['REGIONAL', 'NATIONAL', 'GLOBAL'];
+    return raw
+      .map((v) => String(v).toUpperCase())
+      .filter((v): v is MerchantCatalogTier => allowed.includes(v as MerchantCatalogTier));
   }
 
   private normalizeEligibleWallets(value: unknown): Product['eligibleWallets'] {

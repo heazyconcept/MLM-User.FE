@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   canPurchaseProduct,
   formatAvailableFrom,
+  formatAvailableMerchantTypesLabel,
   formatCatalogPrice,
   formatNextActiveFrom,
   getNextActiveLabel,
@@ -29,6 +30,7 @@ function baseProduct(overrides: Partial<Product> = {}): Product {
     availableFrom: null,
     nextPriceEffectiveFrom: null,
     priceStatus: 'active',
+    availableMerchantTypes: [],
     ...overrides,
   };
 }
@@ -93,5 +95,24 @@ describe('product-catalog.util', () => {
     const formatted = formatAvailableFrom('2026-06-30T00:00:00.000Z');
     expect(formatted).toContain('2026');
     expect(formatted).toContain('June');
+  });
+
+  it('formatAvailableMerchantTypesLabel matches merchant store copy', () => {
+    expect(formatAvailableMerchantTypesLabel(undefined)).toBe(
+      'Not available in Merchant Stores.',
+    );
+    expect(formatAvailableMerchantTypesLabel([])).toBe('Not available in Merchant Stores.');
+    expect(formatAvailableMerchantTypesLabel(['REGIONAL', 'NATIONAL', 'GLOBAL'])).toBe(
+      'Available in all Merchant Stores (Regional, National and Global).',
+    );
+    expect(formatAvailableMerchantTypesLabel(['NATIONAL', 'GLOBAL'])).toBe(
+      'Available only in National and Global Merchant Stores.',
+    );
+    expect(formatAvailableMerchantTypesLabel(['GLOBAL'])).toBe(
+      'Available only in Global Merchant Stores.',
+    );
+    expect(formatAvailableMerchantTypesLabel(['REGIONAL'])).toBe(
+      'Available only in Regional Merchant Stores.',
+    );
   });
 });

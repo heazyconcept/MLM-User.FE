@@ -34,6 +34,8 @@
               }
             </div>
 
+            <app-merchant-availability [availableMerchantTypes]="p.availableMerchantTypes" />
+
             <h1 class="text-2xl font-bold text-mlm-text tracking-tight">{{ p.name }}</h1>
 
             <div class="flex items-center gap-4">
@@ -119,6 +121,9 @@
                 }
               </button>
             </div>
+            @if (purchaseBlockMessage(p); as blockMsg) {
+              <p class="text-xs text-amber-700 text-center">{{ blockMsg }}</p>
+            }
           </div>
         </div>
       }

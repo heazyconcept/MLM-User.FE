@@ -1,12 +1,30 @@
-import { Component, inject, OnInit, ViewChild, ChangeDetectionStrategy, signal } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  ViewChild,
+  ChangeDetectionStrategy,
+  signal,
+  computed,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
-import { ProductService, Product, SortOption } from '../../services/product.service';
+import {
+  ProductService,
+  Product,
+  SortOption,
+  type MerchantCatalogTier,
+} from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
 import { ProductCardComponent } from './components/product-card.component';
 import { FilterBarComponent } from '../../components/filter-bar/filter-bar.component';
 import { SkeletonModule } from 'primeng/skeleton';
+import { productMatchesMerchantTierFilter } from '../../core/utils/product-catalog.util';
+
+export type MarketplaceShopTab = 'browse' | 'merchant-store';
+
+export type MerchantStoreTierFilter = 'all' | MerchantCatalogTier;
 
 @Component({
   selector: 'app-shop',
@@ -29,18 +47,41 @@ export class ShopComponent implements OnInit {
   @ViewChild(FilterBarComponent) filterBarRef?: FilterBarComponent;
 
   // Signals from service
-  products = this.productService.filteredProducts;
   categories = this.productService.categories;
   selectedCategory = this.productService.selectedCategory;
   searchQuery = this.productService.searchQuery;
   sortOption = this.productService.sortOption;
-  productCount = this.productService.productCount;
   totalProductCount = this.productService.totalProductCount;
   isLoading = this.productService.isLoading;
 
   // Local state
   searchInput = signal('');
-  
+  activeShopTab = signal<MarketplaceShopTab>('browse');
+  merchantTierFilter = signal<MerchantStoreTierFilter>('all');
+
+  readonly shopTabs: { id: MarketplaceShopTab; label: string }[] = [
+    { id: 'browse', label: 'All products' },
+    { id: 'merchant-store', label: 'Merchant store' },
+  ];
+
+  readonly merchantTierFilters: { id: MerchantStoreTierFilter; label: string }[] = [
+    { id: 'all', label: 'All tiers' },
+    { id: 'REGIONAL', label: 'Regional' },
+    { id: 'NATIONAL', label: 'National' },
+    { id: 'GLOBAL', label: 'Global' },
+  ];
+
+  products = computed(() => {
+    const base = this.productService.filteredProducts();
+    if (this.activeShopTab() !== 'merchant-store') {
+      return base;
+    }
+    const tier = this.merchantTierFilter();
+    return base.filter((product) => productMatchesMerchantTierFilter(product, tier));
+  });
+
+  tabProductCount = computed(() => this.products().length);
+
   sortOptions = [
     { label: 'Name (A-Z)', value: 'name-asc' as SortOption },
     { label: 'Name (Z-A)', value: 'name-desc' as SortOption },
@@ -71,6 +112,25 @@ export class ShopComponent implements OnInit {
   onClearFilters(): void {
     this.searchInput.set('');
     this.productService.clearFilters();
+    this.merchantTierFilter.set('all');
+  }
+
+  setShopTab(tab: MarketplaceShopTab): void {
+    this.activeShopTab.set(tab);
+    if (tab === 'browse') {
+      this.merchantTierFilter.set('all');
+    }
+  }
+
+  setMerchantTierFilter(filter: MerchantStoreTierFilter): void {
+    this.merchantTierFilter.set(filter);
+  }
+
+  shopSubtitle(): string {
+    if (this.activeShopTab() === 'merchant-store') {
+      return 'Full catalog with merchant store availability by tier';
+    }
+    return 'Browse products';
   }
 
   onProductClick(product: Product): void {

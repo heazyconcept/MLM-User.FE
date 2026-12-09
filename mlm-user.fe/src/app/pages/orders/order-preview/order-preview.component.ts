@@ -415,6 +415,7 @@ export class OrderPreviewComponent implements OnInit {
             MerchantService.extractApiErrorMessage(err, 'Could not verify stock for this merchant.'),
           );
           this.availabilityLoading.set(false);
+          this.loadMerchants();
         },
       });
   }
