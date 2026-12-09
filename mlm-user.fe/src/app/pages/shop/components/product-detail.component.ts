@@ -3,12 +3,15 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { Product } from '../../../services/product.service';
+import { MerchantService } from '../../../services/merchant.service';
 import {
   canPurchaseProduct,
   formatAvailableFrom,
   formatCatalogPrice,
   getNextActiveLabel,
+  type ShopPurchaseContext,
 } from '../../../core/utils/product-catalog.util';
+import { MerchantAvailabilityComponent } from '../../../components/merchant-availability/merchant-availability.component';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 
@@ -17,7 +20,13 @@ type WalletType = 'cash' | 'voucher';
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, InputNumberModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonModule,
+    InputNumberModule,
+    MerchantAvailabilityComponent,
+  ],
   templateUrl: './product-detail.component.html',
   styles: [`
     :host {
@@ -29,6 +38,7 @@ type WalletType = 'cash' | 'voucher';
 export class ProductDetailComponent {
   private config = inject(DynamicDialogConfig);
   private dialogRef = inject(DynamicDialogRef);
+  private merchantService = inject(MerchantService);
 
   product: Product = this.config.data.product;
 
@@ -72,7 +82,7 @@ export class ProductDetailComponent {
   }
 
   onBuyNow(): void {
-    if (!canPurchaseProduct(this.product)) return;
+    if (!this.canPurchase()) return;
     this.isProcessing.set(true);
     
     // Simulate order processing
@@ -113,6 +123,15 @@ export class ProductDetailComponent {
   }
 
   canPurchase(): boolean {
-    return canPurchaseProduct(this.product);
+    return canPurchaseProduct(this.product, this.shopPurchaseContext());
+  }
+
+  private shopPurchaseContext(): ShopPurchaseContext {
+    if (!this.merchantService.isActiveMerchant()) return {};
+    const type = this.merchantService.profile()?.type;
+    if (type === 'REGIONAL' || type === 'NATIONAL' || type === 'GLOBAL') {
+      return { activeMerchantTier: type };
+    }
+    return {};
   }
 }

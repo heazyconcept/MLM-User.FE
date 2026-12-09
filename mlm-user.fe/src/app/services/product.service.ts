@@ -23,7 +23,11 @@ export interface Product {
   /** When out of stock, next time the product becomes purchasable again. */
   nextPriceEffectiveFrom: string | null;
   priceStatus: 'active' | 'scheduled' | 'unpriced';
+  /** Merchant tiers allowed to sell this product (network marketplace catalog only). */
+  availableMerchantTypes?: MerchantCatalogTier[];
 }
+
+export type MerchantCatalogTier = 'REGIONAL' | 'NATIONAL' | 'GLOBAL';
 
 export interface Category {
   id: string;
@@ -233,7 +237,20 @@ export class ProductService {
       availableFrom,
       nextPriceEffectiveFrom,
       priceStatus,
+      availableMerchantTypes: this.mapAvailableMerchantTypes(item),
     };
+  }
+
+  private mapAvailableMerchantTypes(item: Record<string, unknown>): MerchantCatalogTier[] {
+    const raw =
+      item['availableMerchantTypes'] ?? item['available_merchant_types'] ?? [];
+    if (!Array.isArray(raw)) return [];
+    const allowed: MerchantCatalogTier[] = ['REGIONAL', 'NATIONAL', 'GLOBAL'];
+    return raw
+      .map((v) => String(v).toUpperCase())
+      .filter((v): v is MerchantCatalogTier =>
+        allowed.includes(v as MerchantCatalogTier),
+      );
   }
 
   private resolveEligibleWallets(item: any): WalletType[] {

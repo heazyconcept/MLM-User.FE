@@ -1777,6 +1777,7 @@ export class MerchantService {
         }),
         catchError((err) => {
           console.error('[MerchantService] createStockRequest failed', err);
+          this.fetchInventory();
           const status = (err as { status?: number })?.status;
           const rawMsg = (err as { error?: { message?: string | string[] } })?.error?.message;
           const text = Array.isArray(rawMsg) ? rawMsg[0] : rawMsg;

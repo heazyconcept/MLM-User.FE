@@ -3,10 +3,80 @@
     <div class="px-4 sm:px-6 lg:px-8">
       
       <!-- Page Header -->
-      <div class="mb-6">
-        <h1 class="text-2xl font-bold text-mlm-text">Marketplace</h1>
-        <p class="text-mlm-secondary text-sm mt-0.5">Browse products</p>
+      <div class="mb-6 flex flex-col gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-mlm-text">Marketplace</h1>
+          <p class="text-mlm-secondary text-sm mt-0.5">{{ shopSubtitle() }}</p>
+        </div>
+
+        <div
+          class="inline-flex w-full max-w-md rounded-xl border border-gray-200 bg-gray-50/80 p-1"
+          role="tablist"
+          aria-label="Marketplace views"
+        >
+          @for (tab of shopTabs; track tab.id) {
+            <button
+              type="button"
+              role="tab"
+              class="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-mlm-primary focus-visible:ring-offset-2"
+              [class.bg-white]="activeShopTab() === tab.id"
+              [class.text-mlm-text]="activeShopTab() === tab.id"
+              [class.shadow-sm]="activeShopTab() === tab.id"
+              [class.text-mlm-secondary]="activeShopTab() !== tab.id"
+              [attr.aria-selected]="activeShopTab() === tab.id"
+              [attr.tabindex]="activeShopTab() === tab.id ? 0 : -1"
+              (click)="setShopTab(tab.id)"
+            >
+              @if (tab.id === 'merchant-store') {
+                <span class="inline-flex items-center justify-center gap-1.5">
+                  <i class="pi pi-shop text-xs" aria-hidden="true"></i>
+                  {{ tab.label }}
+                </span>
+              } @else {
+                {{ tab.label }}
+              }
+            </button>
+          }
+        </div>
       </div>
+
+      @if (activeShopTab() === 'merchant-store') {
+        <div
+          class="mb-6 rounded-xl border border-mlm-primary/20 bg-mlm-primary/[0.06] p-4 flex flex-col gap-4"
+          role="tabpanel"
+          id="merchant-store-panel"
+          aria-labelledby="merchant-store-tab"
+        >
+          <p class="text-sm text-mlm-secondary leading-relaxed">
+            Every product in the marketplace is listed here. Use tier filters to see which items
+            are authorized in Regional, National, and Global merchant stores.
+          </p>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <span class="text-xs font-bold uppercase tracking-widest text-mlm-primary shrink-0">
+              Merchant tier
+            </span>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by merchant tier">
+              @for (tier of merchantTierFilters; track tier.id) {
+                <button
+                  type="button"
+                  class="px-4 py-2 rounded-full text-sm font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-mlm-primary focus-visible:ring-offset-2"
+                  [class.bg-mlm-primary]="merchantTierFilter() === tier.id"
+                  [class.text-white]="merchantTierFilter() === tier.id"
+                  [class.border-mlm-primary]="merchantTierFilter() === tier.id"
+                  [class.bg-white]="merchantTierFilter() !== tier.id"
+                  [class.text-mlm-text]="merchantTierFilter() !== tier.id"
+                  [class.border-gray-200]="merchantTierFilter() !== tier.id"
+                  [class.hover:border-mlm-primary/40]="merchantTierFilter() !== tier.id"
+                  [attr.aria-pressed]="merchantTierFilter() === tier.id"
+                  (click)="setMerchantTierFilter(tier.id)"
+                >
+                  {{ tier.label }}
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
 
       <app-filter-bar
         [searchQuery]="searchInput()"
@@ -23,13 +93,13 @@
       <!-- Results Count -->
       <div class="flex items-center justify-between mb-4">
         <p class="text-sm text-mlm-secondary">
-          @if (searchQuery() || selectedCategory() !== 'all') {
-            <span class="font-semibold text-mlm-text">{{ productCount() }}</span> of {{ totalProductCount() }} products
+          @if (searchQuery() || selectedCategory() !== 'all' || activeShopTab() === 'merchant-store') {
+            <span class="font-semibold text-mlm-text">{{ tabProductCount() }}</span> of {{ totalProductCount() }} products
           } @else {
-            <span class="font-semibold text-mlm-text">{{ productCount() }}</span> products
+            <span class="font-semibold text-mlm-text">{{ tabProductCount() }}</span> products
           }
         </p>
-        @if (searchQuery() || selectedCategory() !== 'all') {
+        @if (searchQuery() || selectedCategory() !== 'all' || merchantTierFilter() !== 'all') {
           <button
             (click)="onClearFilters()"
             class="text-xs text-mlm-primary hover:text-mlm-primary/80 transition-colors">
@@ -64,6 +134,11 @@
             <h3 class="text-lg font-bold text-mlm-text mb-2">No results found</h3>
             <p class="text-mlm-secondary text-sm mb-6 max-w-md">
               No products matching "{{ searchQuery() }}". Try a different search.
+            </p>
+          } @else if (activeShopTab() === 'merchant-store' && merchantTierFilter() !== 'all') {
+            <h3 class="text-lg font-bold text-mlm-text mb-2">No products in this tier</h3>
+            <p class="text-mlm-secondary text-sm mb-6 max-w-md">
+              No products match the selected merchant tier. Try another tier or clear filters.
             </p>
           } @else {
             <h3 class="text-lg font-bold text-mlm-text mb-2">No products available</h3>

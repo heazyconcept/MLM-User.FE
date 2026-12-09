@@ -29,10 +29,14 @@ import { DrawerModule } from 'primeng/drawer';
 import { OrderPreviewComponent } from '../../orders/order-preview/order-preview.component';
 import { PurchaseThankYouModalComponent } from '../../../components/purchase-thank-you-modal/purchase-thank-you-modal.component';
 import { InvoiceModalComponent } from '../../../components/invoice-modal/invoice-modal.component';
+import { MerchantService } from '../../../services/merchant.service';
+import { MerchantAvailabilityComponent } from '../../../components/merchant-availability/merchant-availability.component';
 import {
   canPurchaseProduct,
   formatCatalogPrice,
+  getMerchantTierPurchaseBlockMessage,
   getNextActiveLabel,
+  type ShopPurchaseContext,
 } from '../../../core/utils/product-catalog.util';
 import { isProfileIncompleteError } from '../../../core/utils/profile-complete.util';
 
@@ -50,6 +54,7 @@ import { isProfileIncompleteError } from '../../../core/utils/profile-complete.u
     OrderPreviewComponent,
     PurchaseThankYouModalComponent,
     InvoiceModalComponent,
+    MerchantAvailabilityComponent,
   ],
   templateUrl: './product-detail-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +67,7 @@ export class ProductDetailPageComponent implements OnInit, OnDestroy {
   private checkoutService = inject(CartCheckoutService);
   private messageService = inject(MessageService);
   private dialogService = inject(DialogService);
+  private merchantService = inject(MerchantService);
 
   product = signal<Product | null>(null);
   selectedWallet = signal<NetworkCheckoutWalletType>('voucher');
@@ -140,7 +146,7 @@ export class ProductDetailPageComponent implements OnInit, OnDestroy {
 
   onAddToCart(): void {
     const p = this.product();
-    if (!p || !canPurchaseProduct(p)) return;
+    if (!p || !this.canPurchase(p)) return;
     const result = this.cartService.addItem(p, this.quantity());
     if (result.success) {
       this.messageService.add({
@@ -161,7 +167,7 @@ export class ProductDetailPageComponent implements OnInit, OnDestroy {
 
   onBuyNow(): void {
     const p = this.product();
-    if (!p || !canPurchaseProduct(p)) return;
+    if (!p || !this.canPurchase(p)) return;
     if (!this.checkoutService.requireCompleteProfile()) return;
     const ref = this.dialogService.open(PurchaseSummaryModalComponent, {
       data: {
@@ -235,8 +241,23 @@ export class ProductDetailPageComponent implements OnInit, OnDestroy {
     return getNextActiveLabel(p);
   }
 
+  purchaseBlockMessage(p: Product): string | null {
+    if (this.canPurchase(p)) return null;
+    if (!p.purchasable) return null;
+    return getMerchantTierPurchaseBlockMessage(p);
+  }
+
   canPurchase(p: Product): boolean {
-    return canPurchaseProduct(p);
+    return canPurchaseProduct(p, this.shopPurchaseContext());
+  }
+
+  private shopPurchaseContext(): ShopPurchaseContext {
+    if (!this.merchantService.isActiveMerchant()) return {};
+    const type = this.merchantService.profile()?.type;
+    if (type === 'REGIONAL' || type === 'NATIONAL' || type === 'GLOBAL') {
+      return { activeMerchantTier: type };
+    }
+    return {};
   }
 
   buyNowLabel(p: Product): string {

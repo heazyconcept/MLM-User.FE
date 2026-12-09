@@ -1,16 +1,19 @@
-import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Product } from '../../../services/product.service';
+import { MerchantService } from '../../../services/merchant.service';
 import {
   canPurchaseProduct,
   formatCatalogPrice,
   getNextActiveLabel,
+  type ShopPurchaseContext,
 } from '../../../core/utils/product-catalog.util';
+import { MerchantAvailabilityComponent } from '../../../components/merchant-availability/merchant-availability.component';
 
 @Component({
   selector: 'app-product-card',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MerchantAvailabilityComponent],
   templateUrl: './product-card.component.html',
   styles: [`
     :host {
@@ -34,6 +37,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ProductCardComponent {
+  private merchantService = inject(MerchantService);
+
   product = input.required<Product>();
   productClick = output<Product>();
   addToCart = output<Product>();
@@ -49,7 +54,7 @@ export class ProductCardComponent {
 
   onAddToCartClick(event: Event): void {
     event.stopPropagation();
-    if (!canPurchaseProduct(this.product())) return;
+    if (!this.canPurchase()) return;
     this.addToCart.emit(this.product());
   }
 
@@ -84,7 +89,16 @@ export class ProductCardComponent {
     return getNextActiveLabel(this.product());
   }
 
+  private shopPurchaseContext(): ShopPurchaseContext {
+    if (!this.merchantService.isActiveMerchant()) return {};
+    const type = this.merchantService.profile()?.type;
+    if (type === 'REGIONAL' || type === 'NATIONAL' || type === 'GLOBAL') {
+      return { activeMerchantTier: type };
+    }
+    return {};
+  }
+
   canPurchase(): boolean {
-    return canPurchaseProduct(this.product());
+    return canPurchaseProduct(this.product(), this.shopPurchaseContext());
   }
 }

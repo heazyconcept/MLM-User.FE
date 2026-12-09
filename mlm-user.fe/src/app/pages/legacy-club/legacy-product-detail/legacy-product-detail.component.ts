@@ -143,6 +143,7 @@ export class LegacyProductDetailComponent implements OnInit {
         availableFrom: null,
         nextPriceEffectiveFrom: null,
         priceStatus: 'active',
+        availableMerchantTypes: [],
       });
       return;
     }
