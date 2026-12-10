@@ -398,6 +398,9 @@ export class CartService {
       pv: Number(p['pv'] ?? currentPrice?.['pv'] ?? 0),
       directReferralPv: Number(p['directReferralPv'] ?? currentPrice?.['directReferralPv'] ?? 0),
       cpv: Number(p['cpv'] ?? currentPrice?.['cpv'] ?? 0),
+      regionalMerchantPv: this.mapTierMerchantPvFromRecord(p, currentPrice, 'regional'),
+      nationalMerchantPv: this.mapTierMerchantPvFromRecord(p, currentPrice, 'national'),
+      globalMerchantPv: this.mapTierMerchantPvFromRecord(p, currentPrice, 'global'),
       category,
       images: images.length > 0 ? images : ['/assets/images/placeholder.png'],
       inStock,
@@ -421,6 +424,29 @@ export class CartService {
       return { activeMerchantTier: type };
     }
     return {};
+  }
+
+  private mapTierMerchantPvFromRecord(
+    p: Record<string, unknown>,
+    currentPrice: Record<string, unknown> | null | undefined,
+    tier: 'regional' | 'national' | 'global',
+  ): number {
+    const camel =
+      tier === 'regional'
+        ? 'regionalMerchantPv'
+        : tier === 'national'
+          ? 'nationalMerchantPv'
+          : 'globalMerchantPv';
+    const snake =
+      tier === 'regional'
+        ? 'regional_merchant_pv'
+        : tier === 'national'
+          ? 'national_merchant_pv'
+          : 'global_merchant_pv';
+    const raw =
+      p[camel] ?? p[snake] ?? currentPrice?.[camel] ?? currentPrice?.[snake];
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
   }
 
   private mapAvailableMerchantTypes(p: Record<string, unknown>): MerchantCatalogTier[] {

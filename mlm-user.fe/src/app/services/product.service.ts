@@ -25,6 +25,10 @@ export interface Product {
   priceStatus: 'active' | 'scheduled' | 'unpriced';
   /** Merchant tiers allowed to sell this product (network marketplace catalog only). */
   availableMerchantTypes?: MerchantCatalogTier[];
+  /** Merchant PV per unit by fulfilling merchant tier (from active price). */
+  regionalMerchantPv?: number;
+  nationalMerchantPv?: number;
+  globalMerchantPv?: number;
 }
 
 export type MerchantCatalogTier = 'REGIONAL' | 'NATIONAL' | 'GLOBAL';
@@ -226,6 +230,9 @@ export class ProductService {
       pv: cp ? cp.pv || 0 : 0,
       directReferralPv: cp ? cp.directReferralPv || 0 : 0,
       cpv: cp ? cp.cpv || 0 : 0,
+      regionalMerchantPv: this.mapTierMerchantPv(item, cp ?? undefined, 'regional'),
+      nationalMerchantPv: this.mapTierMerchantPv(item, cp ?? undefined, 'national'),
+      globalMerchantPv: this.mapTierMerchantPv(item, cp ?? undefined, 'global'),
       category: item.category ? item.category.name.toLowerCase() : 'other',
       images:
         item.images && item.images.length > 0
@@ -239,6 +246,28 @@ export class ProductService {
       priceStatus,
       availableMerchantTypes: this.mapAvailableMerchantTypes(item),
     };
+  }
+
+  private mapTierMerchantPv(
+    item: Record<string, unknown>,
+    cp: Record<string, unknown> | null | undefined,
+    tier: 'regional' | 'national' | 'global',
+  ): number {
+    const camel =
+      tier === 'regional'
+        ? 'regionalMerchantPv'
+        : tier === 'national'
+          ? 'nationalMerchantPv'
+          : 'globalMerchantPv';
+    const snake =
+      tier === 'regional'
+        ? 'regional_merchant_pv'
+        : tier === 'national'
+          ? 'national_merchant_pv'
+          : 'global_merchant_pv';
+    const raw = item[camel] ?? item[snake] ?? cp?.[camel] ?? cp?.[snake];
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
   }
 
   private mapAvailableMerchantTypes(item: Record<string, unknown>): MerchantCatalogTier[] {
