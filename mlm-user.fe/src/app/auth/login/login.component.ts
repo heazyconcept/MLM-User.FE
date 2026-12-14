@@ -46,7 +46,7 @@ export class LoginComponent {
   isLoading = signal<boolean>(false);
 
   loginForm = this.fb.group({
-    username: ['', [Validators.required, Validators.minLength(3)]],
+    username: ['', [Validators.required]],
     password: ['', [Validators.required]],
     rememberMe: [false],
   });

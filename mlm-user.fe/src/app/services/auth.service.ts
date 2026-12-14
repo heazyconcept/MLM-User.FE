@@ -130,7 +130,7 @@ export class AuthService {
   }
 
   login(username: string, password: string): Observable<{ success: boolean; paymentStatus: PaymentStatus }> {
-    const body: LoginRequest = { username, password };
+    const body: LoginRequest = { username: username.trim(), password };
 
     return this.api.post<AuthResponse>('auth/login', body).pipe(
       tap(tokens => this.storeTokens(tokens)),
