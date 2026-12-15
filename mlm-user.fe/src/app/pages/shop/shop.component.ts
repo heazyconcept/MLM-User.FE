@@ -21,6 +21,7 @@ import { ProductCardComponent } from './components/product-card.component';
 import { FilterBarComponent } from '../../components/filter-bar/filter-bar.component';
 import { SkeletonModule } from 'primeng/skeleton';
 import { productMatchesMerchantTierFilter } from '../../core/utils/product-catalog.util';
+import { getMerchantTypeLabel } from '../../core/utils/merchant-type.util';
 
 export type MarketplaceShopTab = 'browse' | 'merchant-store';
 
@@ -66,9 +67,10 @@ export class ShopComponent implements OnInit {
 
   readonly merchantTierFilters: { id: MerchantStoreTierFilter; label: string }[] = [
     { id: 'all', label: 'All tiers' },
-    { id: 'REGIONAL', label: 'Regional' },
-    { id: 'NATIONAL', label: 'National' },
-    { id: 'GLOBAL', label: 'Global' },
+    { id: 'OLD_REGIONAL', label: getMerchantTypeLabel('OLD_REGIONAL') },
+    { id: 'REGIONAL', label: getMerchantTypeLabel('REGIONAL') },
+    { id: 'NATIONAL', label: getMerchantTypeLabel('NATIONAL') },
+    { id: 'GLOBAL', label: getMerchantTypeLabel('GLOBAL') },
   ];
 
   products = computed(() => {

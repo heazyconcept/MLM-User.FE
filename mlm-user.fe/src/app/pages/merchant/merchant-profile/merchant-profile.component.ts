@@ -46,8 +46,14 @@ import {
   enforceTierOnDrafts,
   validateMerchantLocationDrafts,
 } from '../../../core/utils/merchant-locations.util';
+import {
+  getMerchantTypeLabel,
+  isRegionalMerchantType,
+  type MerchantType as MerchantTypeUtil,
+} from '../../../core/utils/merchant-type.util';
 
-const TIER_STYLES: Record<MerchantType, { color: string; icon: string }> = {
+const TIER_STYLES: Record<MerchantTypeUtil, { color: string; icon: string }> = {
+  OLD_REGIONAL: { color: 'from-sky-400 to-sky-600', icon: 'pi-map-marker' },
   REGIONAL: { color: 'from-sky-400 to-sky-600', icon: 'pi-map-marker' },
   NATIONAL: { color: 'from-amber-400 to-amber-600', icon: 'pi-flag' },
   GLOBAL: { color: 'from-violet-400 to-violet-600', icon: 'pi-globe' },
@@ -96,6 +102,11 @@ export class MerchantProfileComponent implements OnInit {
   locationsIncomplete = computed(() => this.profile()?.locationsComplete === false);
 
   merchantType = computed(() => this.profile()?.type ?? 'REGIONAL');
+
+  isRegionalMerchantProfile = computed(() => {
+    const type = this.merchantType();
+    return isRegionalMerchantType(type as MerchantTypeUtil);
+  });
 
   formValid = computed(() => {
     const business = this.businessName().trim();
@@ -253,17 +264,30 @@ export class MerchantProfileComponent implements OnInit {
     });
   }
 
-  getTypeLabel(type: MerchantType): string {
-    const labels: Record<MerchantType, string> = {
-      REGIONAL: 'Regional',
-      NATIONAL: 'National',
-      GLOBAL: 'Global',
-    };
-    return labels[type] ?? type;
-  }
+  readonly getMerchantTypeLabel = getMerchantTypeLabel;
 
   getTierStyle(type: MerchantType) {
-    return TIER_STYLES[type] ?? TIER_STYLES.REGIONAL;
+    return TIER_STYLES[type as MerchantTypeUtil] ?? TIER_STYLES.REGIONAL;
+  }
+
+  isPayDifferenceToNewRegional(option: MerchantUpgradeOption): boolean {
+    return (
+      this.upgradeOptions()?.currentType === 'OLD_REGIONAL' && option.merchantType === 'REGIONAL'
+    );
+  }
+
+  getUpgradeOptionHeadline(option: MerchantUpgradeOption): string {
+    if (this.isPayDifferenceToNewRegional(option)) {
+      return 'Pay the difference to become a New Regional Merchant';
+    }
+    return getMerchantTypeLabel(option.merchantType);
+  }
+
+  getUpgradeConfirmFeeCopy(target: MerchantUpgradeOption): string {
+    if (this.isPayDifferenceToNewRegional(target)) {
+      return 'This is the fee difference between Old Regional and New Regional. The amount is set by the server.';
+    }
+    return `Full registration fee for the ${getMerchantTypeLabel(target.merchantType)} tier.`;
   }
 
   getConfigForType(type: MerchantType): MerchantCategoryConfig | undefined {
@@ -343,7 +367,7 @@ export class MerchantProfileComponent implements OnInit {
       }
 
       this.upgradeSuccessMessage.set(
-        `Upgraded to ${this.getTypeLabel(target.merchantType)} Merchant successfully.`,
+        `Upgraded to ${getMerchantTypeLabel(target.merchantType)} successfully.`,
       );
       this.refreshAfterUpgrade();
       this.loadUpgradeOptions();

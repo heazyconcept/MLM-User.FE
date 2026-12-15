@@ -100,7 +100,7 @@
                 />
               </svg>
               <p class="text-amber-800 text-xs leading-relaxed">
-                @if (merchantType() === 'REGIONAL') {
+                @if (isRegionalMerchantProfile()) {
                   Complete your specific pickup address so distributors can find you.
                 } @else {
                   Some service areas are incomplete. Fill in each service area address
@@ -287,7 +287,7 @@
                 <div>
                   <p class="text-xs text-mlm-secondary font-medium">Current Category</p>
                   <p class="text-lg font-bold text-mlm-primary">
-                    {{ getTypeLabel(opts.currentType) }} Merchant
+                    {{ getMerchantTypeLabel(opts.currentType) }}
                   </p>
                 </div>
               </div>
@@ -378,7 +378,7 @@
                           </div>
                           <div>
                             <h3 class="text-lg font-bold text-mlm-text">
-                              {{ getTypeLabel(option.merchantType) }} Merchant
+                              {{ getUpgradeOptionHeadline(option) }}
                             </h3>
                             <p class="text-2xl font-bold text-mlm-primary mt-0.5">
                               {{ formatPrice(option.upgradeAmount) }}
@@ -414,7 +414,11 @@
                           class="w-full py-3 rounded-xl bg-mlm-primary hover:bg-mlm-green-600 text-white text-sm font-semibold transition-colors"
                           (click)="selectUpgradeTarget(option)"
                         >
-                          Upgrade to {{ getTypeLabel(option.merchantType) }}
+                          @if (isPayDifferenceToNewRegional(option)) {
+                            Pay difference — New Regional
+                          } @else {
+                            Upgrade to {{ getMerchantTypeLabel(option.merchantType) }}
+                          }
                         </button>
                       </div>
                     </div>
@@ -464,13 +468,13 @@
           <i class="pi text-2xl" [ngClass]="style.icon"></i>
         </div>
         <h3 class="text-lg font-bold text-mlm-text">
-          Upgrade to {{ getTypeLabel(target.merchantType) }} Merchant
+          Upgrade to {{ getMerchantTypeLabel(target.merchantType) }}
         </h3>
         <p class="text-2xl font-bold text-mlm-primary mt-2">
           {{ formatPrice(target.upgradeAmount) }}
         </p>
         <p class="text-sm text-mlm-secondary mt-2">
-          Full registration fee for the {{ getTypeLabel(target.merchantType) }} tier.
+          {{ getUpgradeConfirmFeeCopy(target) }}
           @if (isUsdtPaymentSource(selectedPaymentSource())) {
             Send USDT on the deposit screen after you proceed.
           } @else {

@@ -6,10 +6,10 @@ import { UserService } from './user.service';
 import type { UsdtGatewayData } from './payment.service';
 import { mapInitiatePaymentResponse } from './payment-initiate.mapper';
 import type { PaidFromWalletType, ShopChannel } from './order.service';
+import type { MerchantType } from '../core/utils/merchant-type.util';
+export type { MerchantType, SelectableMerchantType } from '../core/utils/merchant-type.util';
 
 /* ── Enums ─────────────────────────────────────────────────────── */
-
-export type MerchantType = 'REGIONAL' | 'NATIONAL' | 'GLOBAL';
 export type MerchantStatus = 'DRAFT' | 'PENDING' | 'ACTIVE' | 'SUSPENDED';
 export type OrderStatus =
   | 'ASSIGNED_TO_MERCHANT'

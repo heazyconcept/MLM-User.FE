@@ -151,7 +151,7 @@
                 Choose Your Merchant Tier
               </label>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                @for (cfg of categoryConfig(); track cfg.merchantType) {
+                @for (cfg of selectableCategoryConfig(); track cfg.merchantType) {
                   <button
                     class="p-4 rounded-xl border-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-mlm-primary/20 flex flex-col h-full"
                     [class]="
@@ -162,7 +162,7 @@
                     (click)="onTypeSelect(cfg.merchantType)"
                   >
                     <h3 class="font-bold text-mlm-text mb-2">
-                      {{ getTypeLabel(cfg.merchantType) }}
+                      {{ getMerchantTypeLabel(cfg.merchantType) }}
                     </h3>
                     <div class="text-2xl font-black text-mlm-primary mb-4">
                       {{ getRegistrationFee(cfg).symbol
@@ -357,12 +357,12 @@
                   </span>
                 } @else if (needsPayment()) {
                   @if (canReapplyAsMerchant()) {
-                    Reapply & Pay — {{ getTypeLabel(selectedType()) }}
+                    Reapply & Pay — {{ getMerchantTypeLabel(selectedType()) }}
                   } @else {
-                    Complete Payment — {{ getTypeLabel(selectedType()) }}
+                    Complete Payment — {{ getMerchantTypeLabel(selectedType()) }}
                   }
                 } @else {
-                  Apply & Pay — {{ getTypeLabel(selectedType()) }}
+                  Apply & Pay — {{ getMerchantTypeLabel(selectedType()) }}
                 }
               </button>
             </div>

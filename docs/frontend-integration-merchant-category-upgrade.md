@@ -3,6 +3,8 @@
 **Date:** 2026-07-04  
 **Feature:** Active merchants can upgrade their category tier (Regional → National → Global). Upgrades charge the **full target tier registration fee**, not the difference between tiers.
 
+**Old Regional:** Merchants on `OLD_REGIONAL` pay the **fee difference** from `GET /merchants/me/upgrade-options` when upgrading to `REGIONAL`. See [frontend-integration-old-regional-package.md](../mlm-user.fe/docs/frontend-integration-old-regional-package.md) in the member FE docs.
+
 ---
 
 ## Summary

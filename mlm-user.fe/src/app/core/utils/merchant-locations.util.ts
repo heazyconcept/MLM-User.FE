@@ -1,4 +1,5 @@
 import type { MerchantLocation, MerchantType } from '../../services/merchant.service';
+import { merchantLocationRulesType } from './merchant-type.util';
 
 export const NIGERIA_COUNTRY = 'Nigeria';
 export const NIGERIA_COUNTRY_CODE = 'NG';
@@ -77,6 +78,7 @@ export function enforceTierOnDrafts(
   homeCountryCode: string,
   homeCountryName = '',
 ): MerchantLocationDraft[] {
+  const rulesType = merchantLocationRulesType(type);
   let next = drafts.length > 0 ? drafts.map((d) => ({ ...d })) : [createEmptyLocationDraft(true)];
   const homeCode = homeCountryCode.trim().toUpperCase();
 
@@ -91,12 +93,12 @@ export function enforceTierOnDrafts(
     };
   };
 
-  if (type === 'REGIONAL') {
+  if (rulesType === 'REGIONAL') {
     const primary = next.find((d) => d.isPrimary) ?? next[0];
     next = [{ ...enforceHomeCountry(primary), isPrimary: true }];
   }
 
-  if (type === 'NATIONAL') {
+  if (rulesType === 'NATIONAL') {
     next = next.map(enforceHomeCountry);
   }
 
@@ -125,6 +127,7 @@ export function validateMerchantLocationDrafts(
   homeCountryCode: string,
   contactPhone: string,
 ): string | null {
+  const rulesType = merchantLocationRulesType(type);
   const homeCode = homeCountryCode.trim().toUpperCase();
   if (!homeCode) {
     return 'Select your home country.';
@@ -146,14 +149,16 @@ export function validateMerchantLocationDrafts(
   }
 
   if (normalized.length === 0) {
-    return type === 'REGIONAL' ? 'Enter your specific pickup address.' : 'Add a primary address.';
+    return rulesType === 'REGIONAL'
+      ? 'Enter your specific pickup address.'
+      : 'Add a primary address.';
   }
 
-  if (type === 'REGIONAL' && normalized.length !== 1) {
+  if (rulesType === 'REGIONAL' && normalized.length !== 1) {
     return 'Regional merchants cannot have service areas. Enter one specific address only.';
   }
 
-  if (type === 'NATIONAL' && normalized.length < 1) {
+  if (rulesType === 'NATIONAL' && normalized.length < 1) {
     return 'Add a primary address.';
   }
 
@@ -171,7 +176,7 @@ export function validateMerchantLocationDrafts(
     const address = draft.address.trim();
     const phone = (draft.phoneNumber.trim() || (draft.isPrimary ? contact : '')).trim();
     const label =
-      type === 'REGIONAL'
+      rulesType === 'REGIONAL'
         ? 'Your address'
         : draft.isPrimary
           ? 'Primary address'
@@ -187,14 +192,14 @@ export function validateMerchantLocationDrafts(
       return 'Wildcard (*) service areas are not allowed. Pick a specific state or region.';
     }
     if (!address) {
-      return draft.isPrimary || type === 'REGIONAL'
+      return draft.isPrimary || rulesType === 'REGIONAL'
         ? `${label}: a specific street address is required.`
         : `${label}: address is required so distributors can locate this pickup point.`;
     }
     if (type === 'GLOBAL' && !phone) {
       return `${label}: phone number is required for Global service areas.`;
     }
-    if (type === 'NATIONAL' && countryCode !== homeCode) {
+    if (rulesType === 'NATIONAL' && countryCode !== homeCode) {
       return 'National service areas must be in your home country.';
     }
 

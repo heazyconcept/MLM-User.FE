@@ -14,6 +14,7 @@ import { switchMap, EMPTY, Observable } from 'rxjs';
 import {
   MerchantService,
   type MerchantType,
+  type SelectableMerchantType,
   type MerchantFeePaymentSource,
   isMerchantGatewaySource,
   isMerchantUsdtSource,
@@ -44,6 +45,10 @@ import {
   enforceTierOnDrafts,
   validateMerchantLocationDrafts,
 } from '../../../core/utils/merchant-locations.util';
+import {
+  getMerchantTypeLabel,
+  isSelectableMerchantType,
+} from '../../../core/utils/merchant-type.util';
 
 @Component({
   selector: 'app-merchant-apply',
@@ -77,7 +82,15 @@ export class MerchantApplyComponent implements OnInit {
   needsPayment = this.merchantService.needsPayment;
   canReapplyAsMerchant = this.merchantService.canReapplyAsMerchant;
 
-  selectedType = signal<MerchantType>('REGIONAL');
+  selectedType = signal<SelectableMerchantType>('REGIONAL');
+
+  /** Application picker — never offer OLD_REGIONAL (backend rejects it). */
+  selectableCategoryConfig = computed(() =>
+    this.categoryConfig().filter(
+      (cfg): cfg is MerchantCategoryConfig & { merchantType: SelectableMerchantType } =>
+        isSelectableMerchantType(cfg.merchantType),
+    ),
+  );
   businessNameInput = signal('');
   phoneNumberInput = signal('');
   homeCountryCode = signal('');
@@ -115,7 +128,9 @@ export class MerchantApplyComponent implements OnInit {
       const p = this.profile();
       if (!p?.id) return;
 
-      this.selectedType.set(p.type ?? 'REGIONAL');
+      const prefillType =
+        p.type && isSelectableMerchantType(p.type) ? p.type : ('REGIONAL' as const);
+      this.selectedType.set(prefillType);
       if (p.businessName) {
         this.businessNameInput.set(p.businessName);
       }
@@ -125,9 +140,9 @@ export class MerchantApplyComponent implements OnInit {
       this.homeCountryCode.set(p.homeCountryCode ?? '');
       this.locations.set(
         enforceTierOnDrafts(
-          p.type ?? 'REGIONAL',
+          prefillType,
           draftsFromProfile({
-            type: p.type,
+            type: prefillType,
             homeCountryCode: p.homeCountryCode,
             locations: p.locations,
             serviceAreas: p.serviceAreas,
@@ -147,8 +162,6 @@ export class MerchantApplyComponent implements OnInit {
   verificationError = signal('');
   usdtPayment = signal<InitiatePaymentResponse | null>(null);
   usdtVerifyError = signal('');
-
-  readonly merchantTypes: MerchantType[] = ['REGIONAL', 'NATIONAL', 'GLOBAL'];
 
   private readonly walletPaymentSources: { label: string; value: MerchantFeePaymentSource }[] = [
     { label: 'Registration Wallet', value: 'REGISTRATION_WALLET' },
@@ -187,10 +200,12 @@ export class MerchantApplyComponent implements OnInit {
     this.handleGatewayVerification();
   }
 
-  onTypeSelect(type: MerchantType): void {
+  onTypeSelect(type: SelectableMerchantType): void {
     this.selectedType.set(type);
     this.formError.set('');
   }
+
+  readonly getMerchantTypeLabel = getMerchantTypeLabel;
 
   onLocationsChange(next: MerchantLocationDraft[]): void {
     this.locations.set(enforceTierOnDrafts(this.selectedType(), next, this.homeCountryCode()));
@@ -229,15 +244,6 @@ export class MerchantApplyComponent implements OnInit {
         this.verificationMessage.set('');
         this.verificationError.set(this.error() || 'Payment could not be verified.');
       });
-  }
-
-  getTypeLabel(type: MerchantType): string {
-    const labels: Record<MerchantType, string> = {
-      REGIONAL: 'Regional',
-      NATIONAL: 'National',
-      GLOBAL: 'Global',
-    };
-    return labels[type] ?? type;
   }
 
   getConfigForType(type: MerchantType) {

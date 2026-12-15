@@ -1,25 +1,23 @@
 import type { MerchantCatalogTier, Product } from '../../services/product.service';
+import {
+  getMerchantCatalogTierLabel,
+  MERCHANT_CATALOG_TIERS,
+  MERCHANT_TYPE_STORE_LABELS,
+  type MerchantType,
+} from './merchant-type.util';
 
 export type ShopPurchaseContext = {
   activeMerchantTier?: MerchantCatalogTier | null;
 };
 
-const TIER_ORDER: MerchantCatalogTier[] = ['REGIONAL', 'NATIONAL', 'GLOBAL'];
-
-const TIER_DISPLAY: Record<MerchantCatalogTier, string> = {
-  REGIONAL: 'Regional',
-  NATIONAL: 'National',
-  GLOBAL: 'Global',
-};
-
 export function getMerchantCatalogTiers(
   types: readonly MerchantCatalogTier[] | undefined,
 ): MerchantCatalogTier[] {
-  return TIER_ORDER.filter((tier) => (types ?? []).includes(tier));
+  return MERCHANT_CATALOG_TIERS.filter((tier) => (types ?? []).includes(tier));
 }
 
 export function getMerchantTierTagLabel(tier: MerchantCatalogTier): string {
-  return TIER_DISPLAY[tier];
+  return getMerchantCatalogTierLabel(tier as MerchantType);
 }
 
 export function productMatchesMerchantTierFilter(
@@ -33,7 +31,7 @@ export function productMatchesMerchantTierFilter(
 }
 
 function formatTierListForStores(tiers: readonly MerchantCatalogTier[]): string {
-  const labels = tiers.map((tier) => TIER_DISPLAY[tier]);
+  const labels = tiers.map((tier) => MERCHANT_TYPE_STORE_LABELS[tier as MerchantType] ?? tier);
   if (labels.length === 1) {
     return labels[0];
   }
@@ -85,18 +83,8 @@ export function formatAvailableMerchantTypesLabel(
   if (normalized.length === 0) {
     return 'Not available in Merchant Stores.';
   }
-  if (normalized.length === 3) {
-    return 'Available in all Merchant Stores (Regional, National and Global).';
-  }
-  if (
-    normalized.length === 2 &&
-    normalized[0] === 'NATIONAL' &&
-    normalized[1] === 'GLOBAL'
-  ) {
-    return 'Available only in National and Global Merchant Stores.';
-  }
-  if (normalized.length === 1 && normalized[0] === 'GLOBAL') {
-    return 'Available only in Global Merchant Stores.';
+  if (normalized.length === MERCHANT_CATALOG_TIERS.length) {
+    return `Available in all Merchant Stores (${formatTierListForStores(normalized)}).`;
   }
   return `Available only in ${formatTierListForStores(normalized)} Merchant Stores.`;
 }

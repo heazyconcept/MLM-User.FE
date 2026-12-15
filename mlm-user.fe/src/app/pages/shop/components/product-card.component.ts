@@ -8,6 +8,7 @@ import {
   getNextActiveLabel,
   type ShopPurchaseContext,
 } from '../../../core/utils/product-catalog.util';
+import { resolveShopPurchaseContext } from '../../../core/utils/shop-purchase-context.util';
 import { MerchantAvailabilityComponent } from '../../../components/merchant-availability/merchant-availability.component';
 
 @Component({
@@ -90,12 +91,10 @@ export class ProductCardComponent {
   }
 
   private shopPurchaseContext(): ShopPurchaseContext {
-    if (!this.merchantService.isActiveMerchant()) return {};
-    const type = this.merchantService.profile()?.type;
-    if (type === 'REGIONAL' || type === 'NATIONAL' || type === 'GLOBAL') {
-      return { activeMerchantTier: type };
-    }
-    return {};
+    return resolveShopPurchaseContext(
+      this.merchantService.isActiveMerchant(),
+      this.merchantService.profile()?.type,
+    );
   }
 
   canPurchase(): boolean {

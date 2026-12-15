@@ -42,6 +42,7 @@ import { saveUsdtPaymentSession } from '../../core/utils/usdt-payment-storage.ut
 import { isUsdtInitiateResponse } from '../../services/payment-initiate.mapper';
 import { DialogService } from 'primeng/dynamicdialog';
 import { MerchantService, MerchantStatus, MerchantType } from '../../services/merchant.service';
+import { getMerchantTypeLabel as formatMerchantTypeLabel } from '../../core/utils/merchant-type.util';
 import { getRequiredAmount } from '../../core/constants/registration.constants';
 import { OverlayOptions } from 'primeng/api';
 import { signal } from '@angular/core';
@@ -147,7 +148,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   merchantBadgeTitle = computed(() => {
     const type = this.merchantProfile()?.type;
     if (!type) return '';
-    return `${this.getMerchantTypeLabel(type)} Merchant`;
+    return formatMerchantTypeLabel(type);
   });
 
   merchantStatusLabel = computed(() => {
@@ -1076,15 +1077,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       BRONZE: '#a16207',
     };
     return colors[pkg] ?? '#2d7a3a'; // fallback to brand green
-  }
-
-  getMerchantTypeLabel(type: MerchantType): string {
-    const labels: Record<MerchantType, string> = {
-      REGIONAL: 'Regional',
-      NATIONAL: 'National',
-      GLOBAL: 'Global',
-    };
-    return labels[type] ?? type;
   }
 
   getMerchantStatusLabel(status: MerchantStatus): string {

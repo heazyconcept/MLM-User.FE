@@ -11,6 +11,8 @@ import {
   type ShopPurchaseContext,
 } from '../core/utils/product-catalog.util';
 import { MerchantService } from './merchant.service';
+import { isMerchantType } from '../core/utils/merchant-type.util';
+import { resolveShopPurchaseContext } from '../core/utils/shop-purchase-context.util';
 
 export interface CartLineItem {
   productId: string;
@@ -418,12 +420,10 @@ export class CartService {
   }
 
   private shopPurchaseContext(): ShopPurchaseContext {
-    if (!this.merchantService.isActiveMerchant()) return {};
-    const type = this.merchantService.profile()?.type;
-    if (type === 'REGIONAL' || type === 'NATIONAL' || type === 'GLOBAL') {
-      return { activeMerchantTier: type };
-    }
-    return {};
+    return resolveShopPurchaseContext(
+      this.merchantService.isActiveMerchant(),
+      this.merchantService.profile()?.type,
+    );
   }
 
   private mapTierMerchantPvFromRecord(
@@ -452,10 +452,9 @@ export class CartService {
   private mapAvailableMerchantTypes(p: Record<string, unknown>): MerchantCatalogTier[] {
     const raw = p['availableMerchantTypes'] ?? p['available_merchant_types'] ?? [];
     if (!Array.isArray(raw)) return [];
-    const allowed: MerchantCatalogTier[] = ['REGIONAL', 'NATIONAL', 'GLOBAL'];
     return raw
       .map((v) => String(v).toUpperCase())
-      .filter((v): v is MerchantCatalogTier => allowed.includes(v as MerchantCatalogTier));
+      .filter((v): v is MerchantCatalogTier => isMerchantType(v));
   }
 
   private normalizeEligibleWallets(value: unknown): Product['eligibleWallets'] {
