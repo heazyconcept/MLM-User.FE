@@ -257,6 +257,7 @@ All `/merchants/orders*` endpoints require the user to be a merchant with status
 - Headers: `Authorization: Bearer <token>`
 - Query (optional):
   - `status`: `OrderStatus` (e.g. `ASSIGNED_TO_MERCHANT`, `READY_FOR_PICKUP`, `OFFLINE_DELIVERY_REQUESTED`, `DELIVERED`)
+  - `username`: buyer Segulah username (server-side filter; see [frontend-integration-merchant-orders-username-search.md](./frontend-integration-merchant-orders-username-search.md))
   - `fromDate`, `toDate`: ISO datetimes (filter by creation date)
   - `limit`, `offset`: pagination
 
@@ -303,7 +304,7 @@ All `/merchants/orders*` endpoints require the user to be a merchant with status
 
 **Frontend usage**
 
-- Merchant-facing **Orders list** with filters by status/date and pagination.
+- Merchant-facing **Orders list** with filters by status, **username search**, date, and pagination.
 - Each row links to `/merchants/orders/{id}` detail.
 
 ---

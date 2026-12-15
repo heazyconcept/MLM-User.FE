@@ -203,6 +203,7 @@ All order endpoints require **MerchantGuard**: user must be a merchant with stat
 | Param | Type | Description |
 |-------|------|-------------|
 | `status` | OrderStatus | Filter by order status (e.g. `ASSIGNED_TO_MERCHANT`, `READY_FOR_PICKUP`, `DELIVERED`) |
+| `username` | string | Filter by buyer Segulah username (`buyerUsername` / `user.username`); trim; case-insensitive partial match; leading `@` ignored. Backend rollout: [BACKEND_REQUEST_MERCHANT_ORDERS_USERNAME_SEARCH.md](./BACKEND_REQUEST_MERCHANT_ORDERS_USERNAME_SEARCH.md). Member FE: [frontend-integration-merchant-orders-username-search.md](./frontend-integration-merchant-orders-username-search.md). |
 | `fromDate` | ISO date string | Orders created on or after this date |
 | `toDate` | ISO date string | Orders created on or before this date |
 | `limit` | number | Page size (default 20) |

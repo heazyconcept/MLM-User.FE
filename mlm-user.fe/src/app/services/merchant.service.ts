@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, forkJoin, of, throwError } from 'rxjs';
 import { map, catchError, tap, finalize, shareReplay, switchMap } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { UserService } from './user.service';
@@ -301,6 +301,8 @@ export interface MerchantOrdersResponse {
 export interface MerchantOrdersQueryParams {
   status?: OrderStatus;
   channel?: ShopChannel;
+  /** Buyer Segulah username; server-side filter on GET /merchants/orders */
+  username?: string;
   fromDate?: string;
   toDate?: string;
   limit?: number;
@@ -737,6 +739,15 @@ export class MerchantService {
   private categoryConfigSignal = signal<MerchantCategoryConfig[]>([]);
   private ordersSignal = signal<MerchantOrder[]>([]);
   private ordersTotalSignal = signal(0);
+  private ordersUsernameSearchClientSideSignal = signal(false);
+  private clientUsernameOrdersCache: {
+    username: string;
+    status?: OrderStatus;
+    channel?: ShopChannel;
+    fromDate?: string;
+    toDate?: string;
+    filtered: MerchantOrder[];
+  } | null = null;
   private orderDetailSignal = signal<MerchantOrder | null>(null);
   private deliveriesSignal = signal<DeliveryConfirmation[]>([]);
   private deliveriesTotalSignal = signal(0);
@@ -763,6 +774,8 @@ export class MerchantService {
   readonly categoryConfig = this.categoryConfigSignal.asReadonly();
   readonly orders = this.ordersSignal.asReadonly();
   readonly ordersTotal = this.ordersTotalSignal.asReadonly();
+  /** True when username search runs locally because API rejected `username` (e.g. 400). */
+  readonly ordersUsernameSearchClientSide = this.ordersUsernameSearchClientSideSignal.asReadonly();
   readonly orderDetail = this.orderDetailSignal.asReadonly();
   readonly deliveries = this.deliveriesSignal.asReadonly();
   readonly deliveriesTotal = this.deliveriesTotalSignal.asReadonly();
@@ -1450,25 +1463,41 @@ export class MerchantService {
 
   /** GET /merchants/orders */
   fetchOrders(params: MerchantOrdersQueryParams = {}): void {
+    const username = this.normalizeMerchantOrderUsernameParam(params.username);
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+
+    if (!username) {
+      this.clearClientUsernameOrdersCache();
+    } else if (this.canUseClientUsernameOrdersCache(params, username)) {
+      this.applyClientUsernameOrdersPage(limit, offset);
+      return;
+    }
+
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
-    const qp: Record<string, string | number> = {};
-    if (params.status) qp['status'] = params.status;
-    if (params.channel) qp['channel'] = params.channel;
-    if (params.fromDate) qp['fromDate'] = params.fromDate;
-    if (params.toDate) qp['toDate'] = params.toDate;
-    qp['limit'] = params.limit ?? 20;
-    qp['offset'] = params.offset ?? 0;
+    const qp = this.buildMerchantOrdersQueryParams(params, {
+      includeUsername: true,
+      limit,
+      offset,
+    });
 
     this.api
       .get<MerchantOrdersResponse>('merchants/orders', qp)
       .pipe(
         tap((res) => {
+          this.clearClientUsernameOrdersCache();
           this.ordersSignal.set((res.orders ?? []).map((order) => this.mapMerchantOrder(order)));
           this.ordersTotalSignal.set(res.total ?? 0);
         }),
         catchError((err) => {
+          if (username && (err as { status?: number }).status === 400) {
+            console.warn(
+              '[MerchantService] GET /merchants/orders rejected username query; using client-side search',
+            );
+            return this.fetchOrdersUsernameClientFallback$(params, username);
+          }
           console.error('[MerchantService] fetchOrders failed', err);
           return this.handleOperationalFetchError(err, 'Failed to load orders.');
         }),
@@ -2338,6 +2367,153 @@ export class MerchantService {
   }
 
   /* ── Helpers ─────────────────────────────────────────────────── */
+
+  private static readonly MERCHANT_ORDERS_CLIENT_SEARCH_PAGE_SIZE = 50;
+  private static readonly MERCHANT_ORDERS_CLIENT_SEARCH_MAX_ORDERS = 1000;
+
+  private normalizeMerchantOrderUsernameParam(value: string | undefined): string {
+    return value?.trim().replace(/^@+/, '') ?? '';
+  }
+
+  private buildMerchantOrdersQueryParams(
+    params: MerchantOrdersQueryParams,
+    options: { includeUsername: boolean; limit: number; offset: number },
+  ): Record<string, string | number> {
+    const qp: Record<string, string | number> = {};
+    if (params.status) qp['status'] = params.status;
+    if (params.channel) qp['channel'] = params.channel;
+    const username = this.normalizeMerchantOrderUsernameParam(params.username);
+    if (options.includeUsername && username) qp['username'] = username;
+    if (params.fromDate) qp['fromDate'] = params.fromDate;
+    if (params.toDate) qp['toDate'] = params.toDate;
+    qp['limit'] = options.limit;
+    qp['offset'] = options.offset;
+    return qp;
+  }
+
+  private clearClientUsernameOrdersCache(): void {
+    this.clientUsernameOrdersCache = null;
+    this.ordersUsernameSearchClientSideSignal.set(false);
+  }
+
+  private canUseClientUsernameOrdersCache(
+    params: MerchantOrdersQueryParams,
+    username: string,
+  ): boolean {
+    const cache = this.clientUsernameOrdersCache;
+    if (!cache || cache.username !== username) return false;
+    return (
+      cache.status === params.status &&
+      cache.channel === params.channel &&
+      cache.fromDate === params.fromDate &&
+      cache.toDate === params.toDate
+    );
+  }
+
+  private applyClientUsernameOrdersPage(limit: number, offset: number): void {
+    const cache = this.clientUsernameOrdersCache;
+    if (!cache) return;
+    this.ordersSignal.set(cache.filtered.slice(offset, offset + limit));
+    this.ordersTotalSignal.set(cache.filtered.length);
+    this.errorSignal.set(null);
+  }
+
+  private fetchOrdersUsernameClientFallback$(
+    params: MerchantOrdersQueryParams,
+    username: string,
+  ): Observable<null> {
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+    const pageSize = MerchantService.MERCHANT_ORDERS_CLIENT_SEARCH_PAGE_SIZE;
+
+    return this.fetchAllAssignedMerchantOrders$(params, pageSize).pipe(
+      tap((all) => {
+        const term = username.toLowerCase();
+        const filtered = all.filter((order) =>
+          MerchantService.merchantOrderBuyerUsername(order).toLowerCase().includes(term),
+        );
+        this.clientUsernameOrdersCache = {
+          username,
+          status: params.status,
+          channel: params.channel,
+          fromDate: params.fromDate,
+          toDate: params.toDate,
+          filtered,
+        };
+        this.ordersUsernameSearchClientSideSignal.set(true);
+        this.applyClientUsernameOrdersPage(limit, offset);
+      }),
+      map(() => null),
+      catchError((err) => {
+        console.error('[MerchantService] client-side username order search failed', err);
+        return this.handleOperationalFetchError(err, 'Failed to load orders for that username.');
+      }),
+    );
+  }
+
+  private fetchAllAssignedMerchantOrders$(
+    params: MerchantOrdersQueryParams,
+    pageSize: number,
+  ): Observable<MerchantOrder[]> {
+    const baseParams: MerchantOrdersQueryParams = {
+      status: params.status,
+      channel: params.channel,
+      fromDate: params.fromDate,
+      toDate: params.toDate,
+    };
+
+    return this.api
+      .get<MerchantOrdersResponse>(
+        'merchants/orders',
+        this.buildMerchantOrdersQueryParams(baseParams, {
+          includeUsername: false,
+          limit: pageSize,
+          offset: 0,
+        }),
+      )
+      .pipe(
+        switchMap((first) => {
+          const firstOrders = (first.orders ?? []).map((order) => this.mapMerchantOrder(order));
+          const total = Math.min(
+            first.total ?? firstOrders.length,
+            MerchantService.MERCHANT_ORDERS_CLIENT_SEARCH_MAX_ORDERS,
+          );
+          if (total <= firstOrders.length) {
+            return of(firstOrders);
+          }
+          const pageCount = Math.ceil(total / pageSize);
+          const pageRequests: Observable<MerchantOrdersResponse>[] = [];
+          for (let page = 1; page < pageCount; page++) {
+            const offset = page * pageSize;
+            pageRequests.push(
+              this.api.get<MerchantOrdersResponse>(
+                'merchants/orders',
+                this.buildMerchantOrdersQueryParams(baseParams, {
+                  includeUsername: false,
+                  limit: pageSize,
+                  offset,
+                }),
+              ),
+            );
+          }
+          if (pageRequests.length === 0) {
+            return of(firstOrders);
+          }
+          return forkJoin(pageRequests).pipe(
+            map((pages) => {
+              const rest = pages.flatMap((res) =>
+                (res.orders ?? []).map((order) => this.mapMerchantOrder(order)),
+              );
+              return [...firstOrders, ...rest];
+            }),
+          );
+        }),
+      );
+  }
+
+  private static merchantOrderBuyerUsername(order: MerchantOrder): string {
+    return order.buyerUsername ?? order.user.username ?? '';
+  }
 
   private handleOperationalFetchError(err: unknown, message: string): Observable<null> {
     const status = (err as { status?: number })?.status;

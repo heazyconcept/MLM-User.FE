@@ -35,10 +35,15 @@ export class MerchantOrdersComponent implements OnInit {
 
   orders = this.merchantService.orders;
   ordersTotal = this.merchantService.ordersTotal;
+  usernameSearchClientSide = this.merchantService.ordersUsernameSearchClientSide;
   loading = this.merchantService.loading;
   error = this.merchantService.error;
 
   statusFilter = signal('');
+  /** Draft value in the search input */
+  usernameDraft = signal('');
+  /** Last submitted username filter (server-side) */
+  appliedUsername = signal('');
   currentPage = signal(1);
   readonly pageSize = 20;
 
@@ -59,7 +64,10 @@ export class MerchantOrdersComponent implements OnInit {
       const status = params.get('status') ?? '';
       const normalized =
         status && this.orderStatuses.includes(status as OrderStatus) ? status : '';
+      const username = this.normalizeUsernameParam(params.get('username') ?? '');
       this.statusFilter.set(normalized);
+      this.appliedUsername.set(username);
+      this.usernameDraft.set(username);
       this.currentPage.set(1);
       this.loadOrders();
     });
@@ -68,11 +76,50 @@ export class MerchantOrdersComponent implements OnInit {
   loadOrders(): void {
     const offset = (this.currentPage() - 1) * this.pageSize;
     const status = this.statusFilter() as OrderStatus | '';
+    const username = this.appliedUsername();
     this.merchantService.fetchOrders({
       status: status || undefined,
+      username: username || undefined,
       limit: this.pageSize,
       offset,
     });
+  }
+
+  onSearch(): void {
+    const username = this.normalizeUsernameParam(this.usernameDraft());
+    this.appliedUsername.set(username);
+    this.currentPage.set(1);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: username ? { username } : { username: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  onSearchSubmit(event: Event): void {
+    event.preventDefault();
+    this.onSearch();
+  }
+
+  clearUsernameSearch(): void {
+    this.usernameDraft.set('');
+    this.appliedUsername.set('');
+    this.currentPage.set(1);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { username: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  hasUsernameFilter(): boolean {
+    return this.appliedUsername().length > 0;
+  }
+
+  private normalizeUsernameParam(value: string): string {
+    return value.trim().replace(/^@+/, '');
   }
 
   onStatusFilterChange(status: string): void {
