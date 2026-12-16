@@ -335,7 +335,11 @@ export class MerchantDashboardComponent implements OnInit {
       this.merchantService.fetchHandoverRequests();
       if (this.canUpgradeCategory()) {
         this.merchantService.fetchUpgradeOptions({ silent: true }).subscribe((opts) => {
-          this.hasUpgradeOptions.set(!!opts && opts.eligibleUpgrades.length > 0);
+          this.hasUpgradeOptions.set(
+            !!opts &&
+              (opts.eligibleUpgrades.length > 0 ||
+                (opts.packageBalance?.upgradeAmount ?? 0) > 0),
+          );
           this.cdr.markForCheck();
         });
       }

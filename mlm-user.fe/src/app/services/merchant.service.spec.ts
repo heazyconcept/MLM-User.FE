@@ -47,9 +47,14 @@ describe('MerchantService — category upgrade', () => {
   });
 
   describe('fetchUpgradeOptions', () => {
-    it('maps eligibleUpgrades with full target tier amounts', () => {
+    it('maps eligibleUpgrades and packageBalance', () => {
       const mockResponse = {
         currentType: 'REGIONAL',
+        packageBalance: {
+          configuredFee: 1500000,
+          amountPaid: 671000,
+          upgradeAmount: 829000,
+        },
         eligibleUpgrades: [
           {
             merchantType: 'NATIONAL',
@@ -71,6 +76,11 @@ describe('MerchantService — category upgrade', () => {
       service.fetchUpgradeOptions().subscribe((result) => {
         expect(result).toEqual({
           currentType: 'REGIONAL',
+          packageBalance: {
+            configuredFee: 1500000,
+            amountPaid: 671000,
+            upgradeAmount: 829000,
+          },
           eligibleUpgrades: [
             {
               merchantType: 'NATIONAL',

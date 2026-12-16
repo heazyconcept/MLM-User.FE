@@ -360,6 +360,37 @@
                   }
                 </div>
 
+                @if (hasRegionalCatchUp()) {
+                  @if (regionalPackageBalance(); as balance) {
+                    <div
+                      class="relative bg-white border border-amber-200 rounded-2xl overflow-hidden shadow-sm"
+                    >
+                      <div class="h-2 bg-gradient-to-r from-amber-400 to-amber-500"></div>
+                      <div class="p-6 space-y-4">
+                        <div>
+                          <h3 class="text-lg font-bold text-mlm-text">
+                            Pay the Regional package difference
+                          </h3>
+                          <p class="text-2xl font-bold text-mlm-primary mt-1">
+                            {{ formatPrice(balance.upgradeAmount) }}
+                          </p>
+                          <p class="text-sm text-mlm-secondary mt-2">
+                            Configured fee {{ formatPrice(balance.configuredFee) }} · Paid so far
+                            {{ formatPrice(balance.amountPaid) }}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          class="w-full py-3 rounded-xl bg-mlm-primary hover:bg-mlm-green-600 text-white text-sm font-semibold transition-colors"
+                          (click)="selectRegionalCatchUp()"
+                        >
+                          Pay difference — Regional package
+                        </button>
+                      </div>
+                    </div>
+                  }
+                }
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                   @for (option of upgradeOptions()!.eligibleUpgrades; track option.merchantType) {
                     @let style = getTierStyle(option.merchantType);
@@ -378,7 +409,7 @@
                           </div>
                           <div>
                             <h3 class="text-lg font-bold text-mlm-text">
-                              {{ getUpgradeOptionHeadline(option) }}
+                              Upgrade to {{ getUpgradeOptionHeadline(option) }}
                             </h3>
                             <p class="text-2xl font-bold text-mlm-primary mt-0.5">
                               {{ formatPrice(option.upgradeAmount) }}
@@ -414,11 +445,7 @@
                           class="w-full py-3 rounded-xl bg-mlm-primary hover:bg-mlm-green-600 text-white text-sm font-semibold transition-colors"
                           (click)="selectUpgradeTarget(option)"
                         >
-                          @if (isPayDifferenceToNewRegional(option)) {
-                            Pay difference — New Regional
-                          } @else {
-                            Upgrade to {{ getMerchantTypeLabel(option.merchantType) }}
-                          }
+                          Upgrade to {{ getMerchantTypeLabel(option.merchantType) }}
                         </button>
                       </div>
                     </div>
@@ -468,7 +495,11 @@
           <i class="pi text-2xl" [ngClass]="style.icon"></i>
         </div>
         <h3 class="text-lg font-bold text-mlm-text">
-          Upgrade to {{ getMerchantTypeLabel(target.merchantType) }}
+          @if (isRegionalCatchUpTarget(target)) {
+            Pay Regional package difference
+          } @else {
+            Upgrade to {{ getMerchantTypeLabel(target.merchantType) }}
+          }
         </h3>
         <p class="text-2xl font-bold text-mlm-primary mt-2">
           {{ formatPrice(target.upgradeAmount) }}

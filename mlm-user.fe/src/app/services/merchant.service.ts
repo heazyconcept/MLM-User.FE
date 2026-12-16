@@ -6,7 +6,7 @@ import { UserService } from './user.service';
 import type { UsdtGatewayData } from './payment.service';
 import { mapInitiatePaymentResponse } from './payment-initiate.mapper';
 import type { PaidFromWalletType, ShopChannel } from './order.service';
-import type { MerchantType } from '../core/utils/merchant-type.util';
+import { normalizeMerchantType, type MerchantType } from '../core/utils/merchant-type.util';
 export type { MerchantType, SelectableMerchantType } from '../core/utils/merchant-type.util';
 
 /* ── Enums ─────────────────────────────────────────────────────── */
@@ -568,6 +568,12 @@ export interface VerifyMerchantFeeResponse {
   message: string;
 }
 
+export interface RegionalPackageBalance {
+  configuredFee: number;
+  amountPaid: number;
+  upgradeAmount: number;
+}
+
 export interface MerchantUpgradeOption {
   merchantType: MerchantType;
   upgradeAmount: number;
@@ -578,6 +584,7 @@ export interface MerchantUpgradeOption {
 
 export interface MerchantUpgradeOptionsResponse {
   currentType: MerchantType;
+  packageBalance: RegionalPackageBalance | null;
   eligibleUpgrades: MerchantUpgradeOption[];
 }
 
@@ -1308,7 +1315,7 @@ export class MerchantService {
       address: (data['address'] ?? undefined) as string | undefined,
       homeCountryCode: (data['homeCountryCode'] ?? data['home_country_code'] ?? undefined) as
         string | undefined,
-      type: String(data['type'] ?? 'REGIONAL') as MerchantType,
+      type: normalizeMerchantType(String(data['type'] ?? 'REGIONAL')) ?? 'REGIONAL',
       status: String(data['status'] ?? 'DRAFT') as MerchantStatus,
       serviceAreas,
       locations,
@@ -1335,7 +1342,9 @@ export class MerchantService {
       address: (data['address'] ?? undefined) as string | undefined,
       homeCountryCode: (data['homeCountryCode'] ?? data['home_country_code'] ?? undefined) as
         string | undefined,
-      type: (data['type'] ?? undefined) as MerchantType | undefined,
+      type: normalizeMerchantType(
+        data['type'] != null ? String(data['type']) : undefined,
+      ) ?? undefined,
       status: (data['status'] ?? undefined) as MerchantStatus | undefined,
       serviceAreas,
       locations,
@@ -2525,21 +2534,44 @@ export class MerchantService {
   }
 
   private mapUpgradeOptionsResponse(raw: Record<string, unknown>): MerchantUpgradeOptionsResponse {
-    const currentType = String(raw['currentType'] ?? '') as MerchantType;
+    const currentType =
+      normalizeMerchantType(String(raw['currentType'] ?? '')) ?? 'REGIONAL';
+    const packageBalance = this.mapRegionalPackageBalance(raw['packageBalance']);
     const rawUpgrades = (raw['eligibleUpgrades'] ?? []) as Record<string, unknown>[];
-    const eligibleUpgrades: MerchantUpgradeOption[] = rawUpgrades.map((opt) => ({
-      merchantType: String(opt['merchantType'] ?? '') as MerchantType,
-      upgradeAmount: Number(opt['upgradeAmount'] ?? 0),
-      registrationPV: Number(opt['registrationPV'] ?? 0),
-      deliveryCommissionPct: Number(opt['deliveryCommissionPct'] ?? 0),
-      productCommissionPct: Number(opt['productCommissionPct'] ?? 0),
-    }));
+    let eligibleUpgrades: MerchantUpgradeOption[] = rawUpgrades
+      .map((opt) => {
+        const merchantType = normalizeMerchantType(String(opt['merchantType'] ?? ''));
+        if (!merchantType) return null;
+        return {
+          merchantType,
+          upgradeAmount: Number(opt['upgradeAmount'] ?? 0),
+          registrationPV: Number(opt['registrationPV'] ?? 0),
+          deliveryCommissionPct: Number(opt['deliveryCommissionPct'] ?? 0),
+          productCommissionPct: Number(opt['productCommissionPct'] ?? 0),
+        };
+      })
+      .filter((opt): opt is MerchantUpgradeOption => opt != null);
 
-    return { currentType, eligibleUpgrades };
+    if (packageBalance != null && packageBalance.upgradeAmount > 0) {
+      eligibleUpgrades = eligibleUpgrades.filter((opt) => opt.merchantType !== 'REGIONAL');
+    }
+
+    return { currentType, packageBalance, eligibleUpgrades };
+  }
+
+  private mapRegionalPackageBalance(raw: unknown): RegionalPackageBalance | null {
+    if (raw == null || typeof raw !== 'object') return null;
+    const row = raw as Record<string, unknown>;
+    return {
+      configuredFee: Number(row['configuredFee'] ?? 0),
+      amountPaid: Number(row['amountPaid'] ?? 0),
+      upgradeAmount: Number(row['upgradeAmount'] ?? 0),
+    };
   }
 
   private mapCategoryConfig(raw: Record<string, unknown>): MerchantCategoryConfig {
-    const merchantType = String(raw['merchantType'] ?? '') as MerchantType;
+    const merchantType =
+      normalizeMerchantType(String(raw['merchantType'] ?? '')) ?? 'REGIONAL';
     const rawItems = (raw['onboardingItems'] ?? []) as Record<string, unknown>[];
 
     let onboardingItems: MerchantCategoryConfigItem[] = rawItems

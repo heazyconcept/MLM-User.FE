@@ -53,7 +53,6 @@ import {
 } from '../../../core/utils/merchant-type.util';
 
 const TIER_STYLES: Record<MerchantTypeUtil, { color: string; icon: string }> = {
-  OLD_REGIONAL: { color: 'from-sky-400 to-sky-600', icon: 'pi-map-marker' },
   REGIONAL: { color: 'from-sky-400 to-sky-600', icon: 'pi-map-marker' },
   NATIONAL: { color: 'from-amber-400 to-amber-600', icon: 'pi-flag' },
   GLOBAL: { color: 'from-violet-400 to-violet-600', icon: 'pi-globe' },
@@ -165,10 +164,18 @@ export class MerchantProfileComponent implements OnInit {
     return sources;
   });
 
+  regionalPackageBalance = computed(() => this.upgradeOptions()?.packageBalance ?? null);
+
+  hasRegionalCatchUp = computed(() => {
+    const balance = this.regionalPackageBalance();
+    return balance != null && balance.upgradeAmount > 0;
+  });
+
   showUpgradeSection = computed(() => {
     if (!this.canUpgradeCategory()) return false;
     const opts = this.upgradeOptions();
-    return opts != null && opts.eligibleUpgrades.length > 0;
+    if (opts == null) return false;
+    return opts.eligibleUpgrades.length > 0 || this.hasRegionalCatchUp();
   });
 
   constructor() {
@@ -270,24 +277,36 @@ export class MerchantProfileComponent implements OnInit {
     return TIER_STYLES[type as MerchantTypeUtil] ?? TIER_STYLES.REGIONAL;
   }
 
-  isPayDifferenceToNewRegional(option: MerchantUpgradeOption): boolean {
+  isRegionalCatchUpTarget(target: MerchantUpgradeOption): boolean {
     return (
-      this.upgradeOptions()?.currentType === 'OLD_REGIONAL' && option.merchantType === 'REGIONAL'
+      target.merchantType === 'REGIONAL' &&
+      this.upgradeOptions()?.currentType === 'REGIONAL' &&
+      this.hasRegionalCatchUp()
     );
   }
 
   getUpgradeOptionHeadline(option: MerchantUpgradeOption): string {
-    if (this.isPayDifferenceToNewRegional(option)) {
-      return 'Pay the difference to become a New Regional Merchant';
-    }
     return getMerchantTypeLabel(option.merchantType);
   }
 
   getUpgradeConfirmFeeCopy(target: MerchantUpgradeOption): string {
-    if (this.isPayDifferenceToNewRegional(target)) {
-      return 'This is the fee difference between Old Regional and New Regional. The amount is set by the server.';
+    if (this.isRegionalCatchUpTarget(target)) {
+      return 'This is the fee difference to match the current Regional package. The amount is set by the server.';
     }
-    return `Full registration fee for the ${getMerchantTypeLabel(target.merchantType)} tier.`;
+    return `Registration-fee difference to upgrade to ${getMerchantTypeLabel(target.merchantType)}. The amount is set by the server.`;
+  }
+
+  selectRegionalCatchUp(): void {
+    const balance = this.regionalPackageBalance();
+    if (!balance || balance.upgradeAmount <= 0) return;
+    const regionalConfig = this.getConfigForType('REGIONAL');
+    this.selectUpgradeTarget({
+      merchantType: 'REGIONAL',
+      upgradeAmount: balance.upgradeAmount,
+      registrationPV: regionalConfig?.registrationPV ?? 0,
+      deliveryCommissionPct: regionalConfig?.deliveryCommissionPct ?? 0,
+      productCommissionPct: regionalConfig?.productCommissionPct ?? 0,
+    });
   }
 
   getConfigForType(type: MerchantType): MerchantCategoryConfig | undefined {

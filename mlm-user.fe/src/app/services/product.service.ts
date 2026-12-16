@@ -1,5 +1,8 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { isMerchantType, type MerchantType } from '../core/utils/merchant-type.util';
+import {
+  normalizeMerchantCatalogTier,
+  type MerchantType,
+} from '../core/utils/merchant-type.util';
 import { ApiService } from './api.service';
 import { Observable, of } from 'rxjs';
 import { map, catchError, tap } from 'rxjs/operators';
@@ -275,9 +278,10 @@ export class ProductService {
     const raw =
       item['availableMerchantTypes'] ?? item['available_merchant_types'] ?? [];
     if (!Array.isArray(raw)) return [];
-    return raw
-      .map((v) => String(v).toUpperCase())
-      .filter((v): v is MerchantCatalogTier => isMerchantType(v));
+    const tiers = raw
+      .map((v) => normalizeMerchantCatalogTier(String(v).toUpperCase()))
+      .filter((v): v is MerchantCatalogTier => v != null);
+    return [...new Set(tiers)];
   }
 
   private resolveEligibleWallets(item: any): WalletType[] {

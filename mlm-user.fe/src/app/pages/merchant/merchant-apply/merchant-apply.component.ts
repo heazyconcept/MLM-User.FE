@@ -47,7 +47,7 @@ import {
 } from '../../../core/utils/merchant-locations.util';
 import {
   getMerchantTypeLabel,
-  isSelectableMerchantType,
+  normalizeMerchantType,
 } from '../../../core/utils/merchant-type.util';
 
 @Component({
@@ -84,13 +84,7 @@ export class MerchantApplyComponent implements OnInit {
 
   selectedType = signal<SelectableMerchantType>('REGIONAL');
 
-  /** Application picker — never offer OLD_REGIONAL (backend rejects it). */
-  selectableCategoryConfig = computed(() =>
-    this.categoryConfig().filter(
-      (cfg): cfg is MerchantCategoryConfig & { merchantType: SelectableMerchantType } =>
-        isSelectableMerchantType(cfg.merchantType),
-    ),
-  );
+  selectableCategoryConfig = computed(() => this.categoryConfig());
   businessNameInput = signal('');
   phoneNumberInput = signal('');
   homeCountryCode = signal('');
@@ -129,7 +123,7 @@ export class MerchantApplyComponent implements OnInit {
       if (!p?.id) return;
 
       const prefillType =
-        p.type && isSelectableMerchantType(p.type) ? p.type : ('REGIONAL' as const);
+        normalizeMerchantType(p.type) ?? ('REGIONAL' as const);
       this.selectedType.set(prefillType);
       if (p.businessName) {
         this.businessNameInput.set(p.businessName);

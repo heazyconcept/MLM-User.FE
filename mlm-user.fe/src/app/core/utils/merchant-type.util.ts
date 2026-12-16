@@ -1,15 +1,15 @@
-export type MerchantType = 'REGIONAL' | 'NATIONAL' | 'GLOBAL' | 'OLD_REGIONAL';
+export type MerchantType = 'REGIONAL' | 'NATIONAL' | 'GLOBAL';
 
-export type SelectableMerchantType = Exclude<MerchantType, 'OLD_REGIONAL'>;
+/** @deprecated Use MerchantType */
+export type SelectableMerchantType = MerchantType;
 
-export const SELECTABLE_MERCHANT_TYPES: readonly SelectableMerchantType[] = [
+export const SELECTABLE_MERCHANT_TYPES: readonly MerchantType[] = [
   'REGIONAL',
   'NATIONAL',
   'GLOBAL',
 ] as const;
 
 export const MERCHANT_CATALOG_TIERS: readonly MerchantType[] = [
-  'OLD_REGIONAL',
   'REGIONAL',
   'NATIONAL',
   'GLOBAL',
@@ -17,41 +17,43 @@ export const MERCHANT_CATALOG_TIERS: readonly MerchantType[] = [
 
 /** Singular labels for profile, apply, and upgrade UI. */
 export const MERCHANT_TYPE_LABELS: Record<MerchantType, string> = {
-  OLD_REGIONAL: 'Old Regional Merchant',
-  REGIONAL: 'New Regional Merchant',
+  REGIONAL: 'Regional Merchant',
   NATIONAL: 'National Merchant',
   GLOBAL: 'Global Merchant',
 };
 
-/** Plural labels for marketplace product tags. */
 /** Short tier names for “Available in X Merchant Stores” copy. */
 export const MERCHANT_TYPE_STORE_LABELS: Record<MerchantType, string> = {
-  OLD_REGIONAL: 'Old Regional',
-  REGIONAL: 'New Regional',
+  REGIONAL: 'Regional',
   NATIONAL: 'National',
   GLOBAL: 'Global',
 };
 
 export const MERCHANT_CATALOG_TIER_LABELS: Record<MerchantType, string> = {
-  OLD_REGIONAL: 'Old Regional Merchants',
-  REGIONAL: 'New Regional Merchants',
+  REGIONAL: 'Regional Merchants',
   NATIONAL: 'National Merchants',
   GLOBAL: 'Global Merchants',
 };
 
+/** Legacy API value during backend migration. */
+export const LEGACY_MERCHANT_TYPE_OLD_REGIONAL = 'OLD_REGIONAL';
+
+export function normalizeMerchantType(
+  value: string | null | undefined,
+): MerchantType | null {
+  if (!value) return null;
+  if (value === LEGACY_MERCHANT_TYPE_OLD_REGIONAL) return 'REGIONAL';
+  return isMerchantType(value) ? value : null;
+}
+
 export function isMerchantType(value: string | null | undefined): value is MerchantType {
-  return (
-    value === 'REGIONAL' ||
-    value === 'NATIONAL' ||
-    value === 'GLOBAL' ||
-    value === 'OLD_REGIONAL'
-  );
+  return value === 'REGIONAL' || value === 'NATIONAL' || value === 'GLOBAL';
 }
 
 export function isSelectableMerchantType(
   value: string | null | undefined,
-): value is SelectableMerchantType {
-  return value === 'REGIONAL' || value === 'NATIONAL' || value === 'GLOBAL';
+): value is MerchantType {
+  return isMerchantType(value);
 }
 
 export function getMerchantTypeLabel(type: MerchantType): string {
@@ -62,11 +64,16 @@ export function getMerchantCatalogTierLabel(tier: MerchantType): string {
   return MERCHANT_CATALOG_TIER_LABELS[tier] ?? tier;
 }
 
-/** Location validation rules: Old Regional matches New Regional (single pickup address). */
 export function merchantLocationRulesType(type: MerchantType): MerchantType {
-  return type === 'OLD_REGIONAL' ? 'REGIONAL' : type;
+  return type;
 }
 
 export function isRegionalMerchantType(type: MerchantType): boolean {
-  return type === 'REGIONAL' || type === 'OLD_REGIONAL';
+  return type === 'REGIONAL';
+}
+
+export function normalizeMerchantCatalogTier(
+  value: string | null | undefined,
+): MerchantType | null {
+  return normalizeMerchantType(value);
 }

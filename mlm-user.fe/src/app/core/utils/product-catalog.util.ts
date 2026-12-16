@@ -3,6 +3,7 @@ import {
   getMerchantCatalogTierLabel,
   MERCHANT_CATALOG_TIERS,
   MERCHANT_TYPE_STORE_LABELS,
+  normalizeMerchantCatalogTier,
   type MerchantType,
 } from './merchant-type.util';
 
@@ -13,7 +14,11 @@ export type ShopPurchaseContext = {
 export function getMerchantCatalogTiers(
   types: readonly MerchantCatalogTier[] | undefined,
 ): MerchantCatalogTier[] {
-  return MERCHANT_CATALOG_TIERS.filter((tier) => (types ?? []).includes(tier));
+  const normalized = (types ?? [])
+    .map((tier) => normalizeMerchantCatalogTier(tier))
+    .filter((tier): tier is MerchantCatalogTier => tier != null);
+  const unique = [...new Set(normalized)];
+  return MERCHANT_CATALOG_TIERS.filter((tier) => unique.includes(tier));
 }
 
 export function getMerchantTierTagLabel(tier: MerchantCatalogTier): string {
@@ -94,9 +99,9 @@ export function canPurchaseProduct(
   shop?: ShopPurchaseContext,
 ): boolean {
   if (!product.purchasable) return false;
-  const tier = shop?.activeMerchantTier;
+  const tier = normalizeMerchantCatalogTier(shop?.activeMerchantTier ?? null);
   if (!tier) return true;
-  const allowed = product.availableMerchantTypes ?? [];
+  const allowed = getMerchantCatalogTiers(product.availableMerchantTypes);
   if (allowed.length === 0) return false;
   return allowed.includes(tier);
 }

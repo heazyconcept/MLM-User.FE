@@ -8,7 +8,7 @@ import {
   getNextActiveLabel,
   getUnavailableCartMessage,
 } from './product-catalog.util';
-import type { Product } from '../../services/product.service';
+import type { MerchantCatalogTier, Product } from '../../services/product.service';
 
 function baseProduct(overrides: Partial<Product> = {}): Product {
   return {
@@ -103,7 +103,7 @@ describe('product-catalog.util', () => {
     );
     expect(formatAvailableMerchantTypesLabel([])).toBe('Not available in Merchant Stores.');
     expect(formatAvailableMerchantTypesLabel(['REGIONAL', 'NATIONAL', 'GLOBAL'])).toBe(
-      'Available only in New Regional, National and Global Merchant Stores.',
+      'Available in all Merchant Stores (Regional, National and Global).',
     );
     expect(formatAvailableMerchantTypesLabel(['NATIONAL', 'GLOBAL'])).toBe(
       'Available only in National and Global Merchant Stores.',
@@ -112,19 +112,18 @@ describe('product-catalog.util', () => {
       'Available only in Global Merchant Stores.',
     );
     expect(formatAvailableMerchantTypesLabel(['REGIONAL'])).toBe(
-      'Available only in New Regional Merchant Stores.',
+      'Available only in Regional Merchant Stores.',
     );
-    expect(formatAvailableMerchantTypesLabel(['OLD_REGIONAL'])).toBe(
-      'Available only in Old Regional Merchant Stores.',
-    );
+    expect(
+      formatAvailableMerchantTypesLabel(['OLD_REGIONAL' as unknown as MerchantCatalogTier]),
+    ).toBe('Available only in Regional Merchant Stores.');
   });
 
-  it('canPurchaseProduct respects merchant tier including OLD_REGIONAL', () => {
-    const newRegionalOnly = baseProduct({ availableMerchantTypes: ['REGIONAL'] });
+  it('canPurchaseProduct normalizes legacy OLD_REGIONAL to REGIONAL', () => {
+    const regionalOnly = baseProduct({ availableMerchantTypes: ['REGIONAL'] });
     expect(
-      canPurchaseProduct(newRegionalOnly, { activeMerchantTier: 'OLD_REGIONAL' }),
-    ).toBe(false);
-    const oldRegionalOk = baseProduct({ availableMerchantTypes: ['OLD_REGIONAL'] });
-    expect(canPurchaseProduct(oldRegionalOk, { activeMerchantTier: 'OLD_REGIONAL' })).toBe(true);
+      canPurchaseProduct(regionalOnly, { activeMerchantTier: 'OLD_REGIONAL' as never }),
+    ).toBe(true);
+    expect(canPurchaseProduct(regionalOnly, { activeMerchantTier: 'NATIONAL' })).toBe(false);
   });
 });

@@ -67,7 +67,6 @@ export class ShopComponent implements OnInit {
 
   readonly merchantTierFilters: { id: MerchantStoreTierFilter; label: string }[] = [
     { id: 'all', label: 'All tiers' },
-    { id: 'OLD_REGIONAL', label: getMerchantTypeLabel('OLD_REGIONAL') },
     { id: 'REGIONAL', label: getMerchantTypeLabel('REGIONAL') },
     { id: 'NATIONAL', label: getMerchantTypeLabel('NATIONAL') },
     { id: 'GLOBAL', label: getMerchantTypeLabel('GLOBAL') },
