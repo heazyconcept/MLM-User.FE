@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmationService } from 'primeng/api';
 import { CaucusCashoutComponent } from './caucus-cashout.component';
@@ -58,9 +58,9 @@ describe('CaucusCashoutComponent confirm gate', () => {
                 feeRate: 0.05,
                 voucherLimitNgn: 10000,
                 voucherBalanceNgn: 0,
-                canCashout: false,
+                canCashout: true,
                 voucherBlocked: false,
-                blockReason: 'Hold active',
+                blockReason: null,
                 cashoutUnlocksAt: '2099-01-01T00:00:00.000Z',
                 payoutNotice: 'Notice',
               }),
@@ -70,8 +70,14 @@ describe('CaucusCashoutComponent confirm gate', () => {
       ],
     });
 
+    const confirmationMock = {
+      confirm,
+      requireConfirmation$: new Subject(),
+      close: vi.fn(),
+    };
+
     TestBed.overrideComponent(CaucusCashoutComponent, {
-      set: { providers: [{ provide: ConfirmationService, useValue: { confirm } }] },
+      set: { providers: [{ provide: ConfirmationService, useValue: confirmationMock }] },
     });
 
     const fixture = TestBed.createComponent(CaucusCashoutComponent);

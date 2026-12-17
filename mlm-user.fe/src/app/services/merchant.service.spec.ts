@@ -105,6 +105,50 @@ describe('MerchantService — category upgrade', () => {
       req.flush(mockResponse);
     });
 
+    it('drops current tier from eligibleUpgrades when package catch-up is due', () => {
+      const mockResponse = {
+        currentType: 'NATIONAL',
+        packageBalance: {
+          configuredFee: 3000000,
+          amountPaid: 2500000,
+          upgradeAmount: 500000,
+        },
+        eligibleUpgrades: [
+          {
+            merchantType: 'NATIONAL',
+            upgradeAmount: 500000,
+            registrationPV: 320,
+            deliveryCommissionPct: 6,
+            productCommissionPct: 4.5,
+          },
+          {
+            merchantType: 'GLOBAL',
+            upgradeAmount: 7500000,
+            registrationPV: 1200,
+            deliveryCommissionPct: 10,
+            productCommissionPct: 7.5,
+          },
+        ],
+      };
+
+      service.fetchUpgradeOptions().subscribe((result) => {
+        expect(result?.currentType).toBe('NATIONAL');
+        expect(result?.packageBalance?.upgradeAmount).toBe(500000);
+        expect(result?.eligibleUpgrades).toEqual([
+          {
+            merchantType: 'GLOBAL',
+            upgradeAmount: 7500000,
+            registrationPV: 1200,
+            deliveryCommissionPct: 10,
+            productCommissionPct: 7.5,
+          },
+        ]);
+      });
+
+      const req = httpMock.expectOne(`${baseUrl}/merchants/me/upgrade-options`);
+      req.flush(mockResponse);
+    });
+
     it('returns null and sets error on failure', () => {
       service.fetchUpgradeOptions().subscribe((result) => {
         expect(result).toBeNull();

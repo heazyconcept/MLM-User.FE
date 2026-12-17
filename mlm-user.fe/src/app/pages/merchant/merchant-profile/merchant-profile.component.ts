@@ -164,18 +164,20 @@ export class MerchantProfileComponent implements OnInit {
     return sources;
   });
 
-  regionalPackageBalance = computed(() => this.upgradeOptions()?.packageBalance ?? null);
+  feeCatchUpBalance = computed(() => this.upgradeOptions()?.packageBalance ?? null);
 
-  hasRegionalCatchUp = computed(() => {
-    const balance = this.regionalPackageBalance();
+  hasFeeCatchUp = computed(() => {
+    const balance = this.feeCatchUpBalance();
     return balance != null && balance.upgradeAmount > 0;
   });
+
+  feeCatchUpType = computed(() => this.upgradeOptions()?.currentType ?? null);
 
   showUpgradeSection = computed(() => {
     if (!this.canUpgradeCategory()) return false;
     const opts = this.upgradeOptions();
     if (opts == null) return false;
-    return opts.eligibleUpgrades.length > 0 || this.hasRegionalCatchUp();
+    return opts.eligibleUpgrades.length > 0 || this.hasFeeCatchUp();
   });
 
   constructor() {
@@ -277,11 +279,12 @@ export class MerchantProfileComponent implements OnInit {
     return TIER_STYLES[type as MerchantTypeUtil] ?? TIER_STYLES.REGIONAL;
   }
 
-  isRegionalCatchUpTarget(target: MerchantUpgradeOption): boolean {
+  isFeeCatchUpTarget(target: MerchantUpgradeOption): boolean {
+    const currentType = this.upgradeOptions()?.currentType;
     return (
-      target.merchantType === 'REGIONAL' &&
-      this.upgradeOptions()?.currentType === 'REGIONAL' &&
-      this.hasRegionalCatchUp()
+      currentType != null &&
+      target.merchantType === currentType &&
+      this.hasFeeCatchUp()
     );
   }
 
@@ -289,23 +292,31 @@ export class MerchantProfileComponent implements OnInit {
     return getMerchantTypeLabel(option.merchantType);
   }
 
+  getFeeCatchUpHeadline(): string {
+    const type = this.feeCatchUpType();
+    if (!type) return 'Pay the package difference';
+    return `Pay the ${getMerchantTypeLabel(type)} package difference`;
+  }
+
   getUpgradeConfirmFeeCopy(target: MerchantUpgradeOption): string {
-    if (this.isRegionalCatchUpTarget(target)) {
-      return 'This is the fee difference to match the current Regional package. The amount is set by the server.';
+    if (this.isFeeCatchUpTarget(target)) {
+      const label = getMerchantTypeLabel(target.merchantType);
+      return `This is the fee difference to match the current ${label} package. The amount is set by the server.`;
     }
     return `Registration-fee difference to upgrade to ${getMerchantTypeLabel(target.merchantType)}. The amount is set by the server.`;
   }
 
-  selectRegionalCatchUp(): void {
-    const balance = this.regionalPackageBalance();
-    if (!balance || balance.upgradeAmount <= 0) return;
-    const regionalConfig = this.getConfigForType('REGIONAL');
+  selectFeeCatchUp(): void {
+    const balance = this.feeCatchUpBalance();
+    const currentType = this.upgradeOptions()?.currentType;
+    if (!balance || balance.upgradeAmount <= 0 || !currentType) return;
+    const tierConfig = this.getConfigForType(currentType);
     this.selectUpgradeTarget({
-      merchantType: 'REGIONAL',
+      merchantType: currentType,
       upgradeAmount: balance.upgradeAmount,
-      registrationPV: regionalConfig?.registrationPV ?? 0,
-      deliveryCommissionPct: regionalConfig?.deliveryCommissionPct ?? 0,
-      productCommissionPct: regionalConfig?.productCommissionPct ?? 0,
+      registrationPV: tierConfig?.registrationPV ?? 0,
+      deliveryCommissionPct: tierConfig?.deliveryCommissionPct ?? 0,
+      productCommissionPct: tierConfig?.productCommissionPct ?? 0,
     });
   }
 

@@ -10,7 +10,7 @@
 | Rule | Detail |
 |------|--------|
 | Who can upgrade | Merchants with `status: ACTIVE` only |
-| Upgrade path | `REGIONAL` → `NATIONAL` → `GLOBAL`. A Regional merchant who paid less than the current Regional fee also sees `packageBalance` and can pay it with `targetType: REGIONAL`. See [frontend-integration-old-regional-package.md](./frontend-integration-old-regional-package.md). |
+| Upgrade path | `REGIONAL` → `NATIONAL` → `GLOBAL`. Any active merchant who paid less than the current fee for their type sees `packageBalance` and pays the difference with `targetType` equal to their **current** type. See [frontend-integration-regional-fee-catch-up.md](./frontend-integration-regional-fee-catch-up.md). |
 | Price | **Fee difference** — e.g. Regional → National pays **₦2,400,000** / **$2,400** (defaults: $3,000 − $600), not the full National fee |
 | Products | Per-product quantity delta vs current tier onboarding entitlement |
 | Commissions | Calculated on the fee difference only |
@@ -131,7 +131,7 @@ Compare with member package upgrades: same difference rule as `GET /users/me/upg
 | Field | Required | Values |
 |-------|----------|--------|
 | `source` | Yes | `REGISTRATION_WALLET` \| `CASH_WALLET` \| `PAYSTACK` |
-| `targetType` | Yes | A higher tier from `upgrade-options`, or `REGIONAL` when `packageBalance.upgradeAmount` is greater than 0. Display the API amount; do not hardcode it. |
+| `targetType` | Yes | A higher tier from `upgrade-options`, or the merchant’s **current** type when `packageBalance.upgradeAmount` is greater than 0. Display the API amount; do not hardcode it. |
 | `callbackUrl` | No | Redirect URL after Paystack payment (recommended for gateway flow) |
 
 ### Response (wallet payment — immediate)

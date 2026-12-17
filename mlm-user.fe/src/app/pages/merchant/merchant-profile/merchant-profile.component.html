@@ -360,8 +360,8 @@
                   }
                 </div>
 
-                @if (hasRegionalCatchUp()) {
-                  @if (regionalPackageBalance(); as balance) {
+                @if (hasFeeCatchUp()) {
+                  @if (feeCatchUpBalance(); as balance) {
                     <div
                       class="relative bg-white border border-amber-200 rounded-2xl overflow-hidden shadow-sm"
                     >
@@ -369,7 +369,7 @@
                       <div class="p-6 space-y-4">
                         <div>
                           <h3 class="text-lg font-bold text-mlm-text">
-                            Pay the Regional package difference
+                            {{ getFeeCatchUpHeadline() }}
                           </h3>
                           <p class="text-2xl font-bold text-mlm-primary mt-1">
                             {{ formatPrice(balance.upgradeAmount) }}
@@ -382,9 +382,12 @@
                         <button
                           type="button"
                           class="w-full py-3 rounded-xl bg-mlm-primary hover:bg-mlm-green-600 text-white text-sm font-semibold transition-colors"
-                          (click)="selectRegionalCatchUp()"
+                          (click)="selectFeeCatchUp()"
                         >
-                          Pay difference — Regional package
+                          Pay difference
+                          @if (feeCatchUpType(); as tier) {
+                            — {{ getMerchantTypeLabel(tier) }} package
+                          }
                         </button>
                       </div>
                     </div>
@@ -495,8 +498,8 @@
           <i class="pi text-2xl" [ngClass]="style.icon"></i>
         </div>
         <h3 class="text-lg font-bold text-mlm-text">
-          @if (isRegionalCatchUpTarget(target)) {
-            Pay Regional package difference
+          @if (isFeeCatchUpTarget(target)) {
+            {{ getFeeCatchUpHeadline() }}
           } @else {
             Upgrade to {{ getMerchantTypeLabel(target.merchantType) }}
           }

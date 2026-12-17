@@ -3,6 +3,7 @@ export interface CashoutPolicy {
   voucherLimitNgn: number;
   voucherBalanceNgn: number;
   canCashout: boolean;
+  /** Legacy API flag; prefer `canCashout` for gating submit. */
   voucherBlocked: boolean;
   blockReason: string | null;
   cashoutUnlocksAt: string | null;

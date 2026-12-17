@@ -1,7 +1,7 @@
 # Business Rule — Product Voucher Balance Gate Before Cashout
 
 **Effective date:** 1 November 2026 (00:00 Africa/Lagos, unless leadership specifies otherwise)  
-**Status:** Enforced via `GET /withdrawals/cashout-policy` and cashout submit/approve checks — see [frontend-integration-cashout-charges.md](./frontend-integration-cashout-charges.md).  
+**Status:** Enforced via `GET /withdrawals/cashout-policy` and cashout **submit** — see [frontend-integration-cashout-charges.md](./frontend-integration-cashout-charges.md). Admin approval does **not** re-run the voucher gate.  
 **Source:** Client / leadership discussion (October 2026); final Inaka course meeting expected to confirm edge cases  
 **Area:** Network **Product Voucher** (`WalletType.VOUCHER`) vs member **cashout** (bank withdrawal / cashout wallet outflows)
 
@@ -59,7 +59,7 @@ These must be answered before implementation; do not guess in code.
    - **Likely:** Bank withdrawal from **Cashout (CASH)** wallet — `POST /withdrawals` (or equivalent).
    - **Confirm:** Legacy **LEGACY_CASHOUT** transfers to CASH / bank, internal “cashout” moves, or Legacy-specific withdrawal paths.
 2. **Currency:** Apply only when voucher `displayCurrency === NGN`, or convert USD voucher balance to NGN equivalent for the comparison?
-3. **Pending withdrawals:** If a member submits withdrawal on 31 Oct and it is approved on 2 Nov with voucher now > ₦10,000, allow or reject?
+3. **Pending withdrawals:** **Decided:** Allow approve — if submit was allowed when the request was created, it stays approvable even if the network Product Voucher later exceeds ₦10,000 (e.g. autoship). New cashout requests remain blocked while voucher is at or above the limit.
 4. **Messaging:** Exact member-facing copy (English; local language if required).
 5. **Admin override:** Can support waive the gate for a specific member (audit trail required)?
 

@@ -12,6 +12,8 @@ Applies to:
 
 Related: [Admin profit reports](./frontend-integration-admin-profit-reports.md)
 
+Admin FE: [MLM-admin.FE/docs/frontend-integration-cashout-charges.md](../../../MLM-admin.FE/docs/frontend-integration-cashout-charges.md)
+
 ---
 
 ## Policy
@@ -44,7 +46,7 @@ A missing product voucher is balance `0` and cashout is allowed. The Legacy prod
 
 When blocked, submit returns `400` with message: `Cashout is available when your product voucher is under ₦10,000.`
 
-The same check runs again when an admin approves. A member who funds the voucher up to ₦10,000 after requesting cannot be paid until the voucher is back under the limit.
+Admin approval does not run this check again. A request that was allowed stays approvable if the product voucher later reaches ₦10,000, including from the autoship sweep. A new request is still blocked while the voucher is at or above the limit.
 
 ---
 
@@ -104,6 +106,12 @@ Caucus `POST /caucus/cashout/withdraw` returns the same split on `data`:
 ```
 
 History (`GET /withdrawals`, `GET /withdrawals/:id`, and the admin withdrawal queue) returns `feeAmount` and `netAmount`.
+
+`GET /admin/withdrawals` also returns `summary.pendingByCurrency` for the withdrawal queue and `summary.paidByCurrency` for withdrawal history. Both objects have numeric `NGN` and `USD` fields in the original bank payout currencies. Display the currencies separately.
+
+**Summary buckets (target after backend alignment):** Operations historically treat **Approve** as bank payout completed. **`paidByCurrency`** should sum `APPROVED` and `PAID`; **`pendingByCurrency`** should sum only `PENDING` and `PROCESSING`. Until the API is updated, some environments still put `APPROVED` in `pendingByCurrency` (see [BACKEND_REQUEST_WITHDRAWAL_SUMMARY_APPROVED_AS_PAID.md](../../../MLM-admin.FE/docs/BACKEND_REQUEST_WITHDRAWAL_SUMMARY_APPROVED_AS_PAID.md)).
+
+Both totals use `netAmount` with `amount` as the fallback for older withdrawals. The totals apply the user, wallet type, search, and request date filters across every page. The table's `status` filter also applies to the row count in `total`. Pagination applies to `data`.
 
 `feeAmount: null` is a withdrawal created before this charge. There is no deduction. The bank amount is `amount`. Do not invent a 5% line on those rows.
 

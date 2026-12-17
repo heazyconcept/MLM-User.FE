@@ -7,6 +7,11 @@ import type { UsdtGatewayData } from './payment.service';
 import { mapInitiatePaymentResponse } from './payment-initiate.mapper';
 import type { PaidFromWalletType, ShopChannel } from './order.service';
 import { normalizeMerchantType, type MerchantType } from '../core/utils/merchant-type.util';
+import {
+  resolveRegistrationFeeNgn,
+  resolveRegistrationFeeUsd,
+  resolveRegistrationPv,
+} from '../core/utils/merchant-category-config.util';
 export type { MerchantType, SelectableMerchantType } from '../core/utils/merchant-type.util';
 
 /* ── Enums ─────────────────────────────────────────────────────── */
@@ -568,6 +573,7 @@ export interface VerifyMerchantFeeResponse {
   message: string;
 }
 
+/** Fee catch-up for the merchant's current tier (all types; name matches API docs). */
 export interface RegionalPackageBalance {
   configuredFee: number;
   amountPaid: number;
@@ -2553,7 +2559,7 @@ export class MerchantService {
       .filter((opt): opt is MerchantUpgradeOption => opt != null);
 
     if (packageBalance != null && packageBalance.upgradeAmount > 0) {
-      eligibleUpgrades = eligibleUpgrades.filter((opt) => opt.merchantType !== 'REGIONAL');
+      eligibleUpgrades = eligibleUpgrades.filter((opt) => opt.merchantType !== currentType);
     }
 
     return { currentType, packageBalance, eligibleUpgrades };
@@ -2592,15 +2598,27 @@ export class MerchantService {
       ];
     }
 
+    const feeUsdRaw =
+      raw['registrationFeeUsd'] === null || raw['registrationFeeUsd'] === undefined
+        ? null
+        : Number(raw['registrationFeeUsd']);
+    const feeNgnRaw =
+      raw['registrationFeeNGN'] === null || raw['registrationFeeNGN'] === undefined
+        ? null
+        : Number(raw['registrationFeeNGN']);
+    const pvRaw =
+      raw['registrationPV'] === null || raw['registrationPV'] === undefined
+        ? null
+        : Number(raw['registrationPV']);
+
     return {
       id: raw['id'] ? String(raw['id']) : undefined,
       merchantType,
       deliveryCommissionPct: Number(raw['deliveryCommissionPct'] ?? 0),
       productCommissionPct: Number(raw['productCommissionPct'] ?? 0),
-      registrationFeeUsd: Number(raw['registrationFeeUsd'] ?? 0),
-      registrationFeeNGN:
-        raw['registrationFeeNGN'] != null ? Number(raw['registrationFeeNGN']) : undefined,
-      registrationPV: Number(raw['registrationPV'] ?? 0),
+      registrationFeeUsd: resolveRegistrationFeeUsd(merchantType, feeUsdRaw),
+      registrationFeeNGN: resolveRegistrationFeeNgn(merchantType, feeNgnRaw),
+      registrationPV: resolveRegistrationPv(merchantType, pvRaw),
       onboardingItems,
     };
   }

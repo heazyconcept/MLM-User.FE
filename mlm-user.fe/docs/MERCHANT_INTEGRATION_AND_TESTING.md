@@ -2,7 +2,7 @@
 
 This guide is for a developer building **both** frontend and backend (or integrating a frontend against the existing API). It recommends **which integrations to do first** and provides a **step-by-step testing checklist** so you can follow the exact documented flow and verify it works end-to-end.
 
-**Related docs:** [merchant-flow-frontend.md](api/merchant-flow-frontend.md), [merchant-category-config.md](api/merchant-category-config.md), [MERCHANTS_API.md](api/MERCHANTS_API.md), [ADMIN_MERCHANTS_API.md](api/ADMIN_MERCHANTS_API.md).
+**Related docs:** [merchant-flow-frontend.md](merchant-flow-frontend.md), [merchant-category-config.md](merchant-category-config.md), [MERCHANTS_API.md](MERCHANTS_API.md), [ADMIN_MERCHANTS_API.md](ADMIN_MERCHANTS_API.md).
 
 ---
 
@@ -147,4 +147,4 @@ After admin approval, the same user becomes a merchant with `status: ACTIVE`. Th
 4. **Merchant UI:** “My allocations” → “I have received this stock” (accept) → “My inventory” and optional stock update. Then orders/deliveries/earnings as needed.
 5. **Admin UI:** Refill button for ACTIVE merchant; order detail “Assign merchant” for OFFLINE_DELIVERY orders.
 
-Testing in this order ensures each screen has the data and state it needs and matches the behaviour in [merchant-flow-frontend.md](api/merchant-flow-frontend.md) and [merchant-category-config.md](api/merchant-category-config.md).
+Testing in this order ensures each screen has the data and state it needs and matches the behaviour in [merchant-flow-frontend.md](merchant-flow-frontend.md) and [merchant-category-config.md](merchant-category-config.md).
