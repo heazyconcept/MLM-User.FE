@@ -57,6 +57,8 @@ Higher-tier options in `eligibleUpgrades` are priced from the target tier fee mi
 
 Full upgrade shapes: [frontend-integration-merchant-category-upgrade.md](./frontend-integration-merchant-category-upgrade.md).
 
+After catch-up payment, inventory `isActive` is restored per admin sell list rules — see [frontend-integration-unpaid-merchant-sell-list.md](./frontend-integration-unpaid-merchant-sell-list.md).
+
 ## Marketplace
 
 `availableMerchantTypes` stays `REGIONAL`, `NATIONAL`, and `GLOBAL`. Label `REGIONAL` as Regional Merchant. There is no Old Regional label.

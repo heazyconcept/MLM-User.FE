@@ -29,6 +29,7 @@ import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { SelectModule } from 'primeng/select';
 import { DatePickerModule } from 'primeng/datepicker';
+import type { MerchantUpgradeOptionsResponse } from '../../../services/merchant.service';
 
 type InventoryTab = 'stock' | 'topups' | 'disputes' | 'movements';
 
@@ -122,6 +123,17 @@ export class MerchantInventoryComponent implements OnInit {
   filterSearch = signal('');
   expandedMovementIds = signal<Set<string>>(new Set());
 
+  upgradeOptions = signal<MerchantUpgradeOptionsResponse | null>(null);
+
+  readonly hasFeeCatchUp = computed(() => {
+    const balance = this.upgradeOptions()?.packageBalance;
+    return balance != null && balance.upgradeAmount > 0;
+  });
+
+  readonly feeCatchUpAmount = computed(
+    () => this.upgradeOptions()?.packageBalance?.upgradeAmount ?? null,
+  );
+
   readonly sortedDisputes = computed(() =>
     [...this.inventoryDisputes()].sort((a, b) => {
       const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -197,6 +209,9 @@ export class MerchantInventoryComponent implements OnInit {
     this.merchantService.fetchInventory();
     this.merchantService.fetchInventoryAdjustmentDisputes();
     this.merchantService.fetchStockRequests();
+    this.merchantService.fetchUpgradeOptions({ silent: true }).subscribe((opts) => {
+      this.upgradeOptions.set(opts);
+    });
 
     const tab = this.route.snapshot.queryParamMap.get('tab');
     const productId = this.route.snapshot.queryParamMap.get('productId');

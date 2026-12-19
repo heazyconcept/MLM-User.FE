@@ -22,6 +22,26 @@
         </div>
       }
 
+      @if (hasFeeCatchUp()) {
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 sm:p-4 mb-4">
+          <p class="text-amber-900 text-sm leading-relaxed">
+            Some products may show as not available for sale until you pay the remaining registration
+            fee
+            @if (feeCatchUpAmount() != null) {
+              ({{ feeCatchUpAmount()! | number: '1.0-0' }}).
+            } @else {
+              .
+            }
+            <a
+              routerLink="/merchant/profile"
+              fragment="merchant-category-upgrade"
+              class="font-semibold text-mlm-primary underline underline-offset-2 ml-1">
+              Pay on your profile
+            </a>
+          </p>
+        </div>
+      }
+
       <div class="mb-4 sm:mb-6">
         <div
           class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:inline-flex sm:gap-0 rounded-xl border border-gray-200 bg-white p-1 w-full sm:w-auto">
@@ -184,7 +204,7 @@
                           class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full {{
                             getStockStatusClass(item.isActive ? item.stockStatus : null)
                           }}">
-                          {{ item.isActive ? getStockStatusLabel(item.stockStatus) : 'Unavailable' }}
+                          {{ item.isActive ? getStockStatusLabel(item.stockStatus) : 'Not available for sale' }}
                         </span>
                       </td>
                       <td class="py-4 px-4 text-right">
@@ -267,7 +287,7 @@
                           class="text-[10px] font-semibold px-2 py-0.5 rounded-full {{
                             getStockStatusClass(item.isActive ? item.stockStatus : null)
                           }}">
-                          {{ item.isActive ? getStockStatusLabel(item.stockStatus) : 'Unavailable' }}
+                          {{ item.isActive ? getStockStatusLabel(item.stockStatus) : 'Not available for sale' }}
                         </span>
                       </div>
                     </div>

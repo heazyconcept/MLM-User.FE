@@ -2,7 +2,7 @@
 
 Configures **per–merchant-type** settings: commissions, registration (merchant) fee, **instant registration PV**, and **onboarding products** — the list of products (and quantities) transferred to a merchant when they are approved, and fanned out to existing ACTIVE merchants of that type when the list grows.
 
-Admin UI: [MLM-admin.FE](../../../MLM-admin.FE) category config screens. Fee catch-up when catalogue/fees change: [frontend-integration-regional-fee-catch-up.md](./frontend-integration-regional-fee-catch-up.md).
+Admin UI: [MLM-admin.FE](../../../MLM-admin.FE) category config screens. Fee catch-up when catalogue/fees change: [frontend-integration-regional-fee-catch-up.md](./frontend-integration-regional-fee-catch-up.md). Unpaid merchant sell list: [frontend-integration-unpaid-merchant-sell-list.md](./frontend-integration-unpaid-merchant-sell-list.md).
 
 ---
 

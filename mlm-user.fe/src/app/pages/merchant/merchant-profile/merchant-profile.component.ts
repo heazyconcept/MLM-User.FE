@@ -445,6 +445,13 @@ export class MerchantProfileComponent implements OnInit {
   }
 
   private refreshAfterUpgrade(): void {
+    this.merchantService.fetchProfile$().subscribe(() => {
+      if (this.canUpgradeCategory()) {
+        this.loadUpgradeOptions();
+      }
+      this.cdr.markForCheck();
+    });
+    this.merchantService.fetchInventory();
     this.merchantService.fetchAllocations();
     this.earningsService.fetchCpvSummary().subscribe();
   }

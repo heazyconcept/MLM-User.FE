@@ -1281,3 +1281,94 @@ describe('MerchantService — inventory movements', () => {
     ).toBe('Restock approved');
   });
 });
+
+describe('MerchantService — unpaid sell list (inventory isActive)', () => {
+  let service: MerchantService;
+  let httpMock: HttpTestingController;
+  const baseUrl = environment.apiUrl;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        MerchantService,
+        ApiService,
+        {
+          provide: UserService,
+          useValue: {
+            displayCurrency: () => 'NGN',
+            markAsMerchant: () => undefined,
+          },
+        },
+      ],
+    });
+
+    service = TestBed.inject(MerchantService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('maps isActive false from API without filtering rows', () => {
+    service.fetchInventory();
+    const req = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    req.flush({
+      items: [
+        {
+          merchantProductId: 'mp-1',
+          productId: 'p-active',
+          productName: 'Active SKU',
+          isActive: true,
+        },
+        {
+          merchantProductId: 'mp-2',
+          productId: 'p-blocked',
+          productName: 'Blocked SKU',
+          isActive: false,
+        },
+      ],
+    });
+
+    const inv = service.inventory();
+    expect(inv).toHaveLength(2);
+    expect(inv.find((i) => i.productId === 'p-active')?.isActive).toBe(true);
+    expect(inv.find((i) => i.productId === 'p-blocked')?.isActive).toBe(false);
+  });
+
+  it('defaults isActive to true when field is absent', () => {
+    service.fetchInventory();
+    const req = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    req.flush({
+      items: [
+        {
+          merchantProductId: 'mp-1',
+          productId: 'p-legacy',
+          productName: 'Legacy row',
+        },
+      ],
+    });
+
+    expect(service.inventory()[0]?.isActive).toBe(true);
+  });
+
+  it('maps packageBalance.upgradeAmount for fee catch-up detection', () => {
+    service.fetchUpgradeOptions().subscribe((result) => {
+      expect(result?.packageBalance?.upgradeAmount).toBe(829000);
+      expect((result?.packageBalance?.upgradeAmount ?? 0) > 0).toBe(true);
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/merchants/me/upgrade-options`);
+    req.flush({
+      currentType: 'REGIONAL',
+      packageBalance: {
+        configuredFee: 1500000,
+        amountPaid: 671000,
+        upgradeAmount: 829000,
+      },
+      eligibleUpgrades: [],
+    });
+  });
+});
