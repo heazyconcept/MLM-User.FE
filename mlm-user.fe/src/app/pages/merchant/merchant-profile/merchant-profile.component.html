@@ -263,7 +263,7 @@
           </div>
         }
 
-        @if (canUpgradeCategory()) {
+        @if (showCategorySection()) {
           <section
             id="merchant-category-upgrade"
             class="mt-8 bg-white rounded-2xl border border-gray-100 shadow-sm p-8 space-y-6"
@@ -271,7 +271,11 @@
             <div>
               <h2 class="text-xl font-bold text-mlm-text">Merchant Category</h2>
               <p class="text-mlm-secondary text-sm mt-1">
-                Upgrade your merchant tier to unlock higher commissions and onboarding stock.
+                @if (canUpgradeCategory()) {
+                  Upgrade your merchant tier to unlock higher commissions and onboarding stock.
+                } @else {
+                  Pay the remaining package fee to restore the current catalogue.
+                }
               </p>
             </div>
 
@@ -394,66 +398,68 @@
                   }
                 }
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  @for (option of upgradeOptions()!.eligibleUpgrades; track option.merchantType) {
-                    @let style = getTierStyle(option.merchantType);
-                    @let config = getConfigForType(option.merchantType);
-                    <div
-                      class="relative bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all"
-                    >
-                      <div class="h-2 bg-gradient-to-r" [ngClass]="style.color"></div>
-                      <div class="p-6 space-y-4">
-                        <div class="flex items-center gap-3">
-                          <div
-                            class="w-10 h-10 rounded-lg bg-gradient-to-br flex items-center justify-center text-white"
-                            [ngClass]="style.color"
-                          >
-                            <i class="pi" [ngClass]="style.icon"></i>
-                          </div>
-                          <div>
-                            <h3 class="text-lg font-bold text-mlm-text">
-                              Upgrade to {{ getUpgradeOptionHeadline(option) }}
-                            </h3>
-                            <p class="text-2xl font-bold text-mlm-primary mt-0.5">
-                              {{ formatPrice(option.upgradeAmount) }}
-                            </p>
-                          </div>
-                        </div>
-
-                        <ul class="space-y-1.5 text-sm text-mlm-secondary">
-                          <li>Instant PV (tier total): {{ option.registrationPV }}</li>
-                          <li>Delivery commission: {{ option.deliveryCommissionPct }}%</li>
-                          <li>Product commission: {{ option.productCommissionPct }}%</li>
-                        </ul>
-
-                        @if (config && config.onboardingItems.length > 0) {
-                          <div class="pt-2 border-t border-gray-50">
-                            <p
-                              class="text-xs font-bold text-mlm-secondary uppercase tracking-wide mb-2"
+                @if (canUpgradeCategory()) {
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    @for (option of upgradeOptions()!.eligibleUpgrades; track option.merchantType) {
+                      @let style = getTierStyle(option.merchantType);
+                      @let config = getConfigForType(option.merchantType);
+                      <div
+                        class="relative bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all"
+                      >
+                        <div class="h-2 bg-gradient-to-r" [ngClass]="style.color"></div>
+                        <div class="p-6 space-y-4">
+                          <div class="flex items-center gap-3">
+                            <div
+                              class="w-10 h-10 rounded-lg bg-gradient-to-br flex items-center justify-center text-white"
+                              [ngClass]="style.color"
                             >
-                              Onboarding stock
-                            </p>
-                            <ul class="space-y-1 text-xs text-mlm-secondary">
-                              @for (item of config.onboardingItems; track item.productId) {
-                                <li>
-                                  {{ item.productName || item.productId }} × {{ item.quantity }}
-                                </li>
-                              }
-                            </ul>
+                              <i class="pi" [ngClass]="style.icon"></i>
+                            </div>
+                            <div>
+                              <h3 class="text-lg font-bold text-mlm-text">
+                                Upgrade to {{ getUpgradeOptionHeadline(option) }}
+                              </h3>
+                              <p class="text-2xl font-bold text-mlm-primary mt-0.5">
+                                {{ formatPrice(option.upgradeAmount) }}
+                              </p>
+                            </div>
                           </div>
-                        }
 
-                        <button
-                          type="button"
-                          class="w-full py-3 rounded-xl bg-mlm-primary hover:bg-mlm-green-600 text-white text-sm font-semibold transition-colors"
-                          (click)="selectUpgradeTarget(option)"
-                        >
-                          Upgrade to {{ getMerchantTypeLabel(option.merchantType) }}
-                        </button>
+                          <ul class="space-y-1.5 text-sm text-mlm-secondary">
+                            <li>Instant PV (tier total): {{ option.registrationPV }}</li>
+                            <li>Delivery commission: {{ option.deliveryCommissionPct }}%</li>
+                            <li>Product commission: {{ option.productCommissionPct }}%</li>
+                          </ul>
+
+                          @if (config && config.onboardingItems.length > 0) {
+                            <div class="pt-2 border-t border-gray-50">
+                              <p
+                                class="text-xs font-bold text-mlm-secondary uppercase tracking-wide mb-2"
+                              >
+                                Onboarding stock
+                              </p>
+                              <ul class="space-y-1 text-xs text-mlm-secondary">
+                                @for (item of config.onboardingItems; track item.productId) {
+                                  <li>
+                                    {{ item.productName || item.productId }} × {{ item.quantity }}
+                                  </li>
+                                }
+                              </ul>
+                            </div>
+                          }
+
+                          <button
+                            type="button"
+                            class="w-full py-3 rounded-xl bg-mlm-primary hover:bg-mlm-green-600 text-white text-sm font-semibold transition-colors"
+                            (click)="selectUpgradeTarget(option)"
+                          >
+                            Upgrade to {{ getMerchantTypeLabel(option.merchantType) }}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  }
-                </div>
+                    }
+                  </div>
+                }
               </div>
             }
           </section>

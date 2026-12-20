@@ -517,7 +517,12 @@ export interface MerchantInventoryItem {
   isActive: boolean;
   hasOpenAdjustmentDispute?: boolean;
   pendingRequestedQuantity?: number | null;
+  /** Max units allowed on the next stock request. `null` means the cap does not apply. */
+  maxRequestQuantity: number | null;
 }
+
+/** Default stock-request ceiling when `maxRequestQuantity` is null or missing. */
+export const DEFAULT_STOCK_REQUEST_MAX = 10000;
 
 export interface MerchantInventoryAdjustmentDispute {
   id: string;
@@ -857,6 +862,9 @@ export class MerchantService {
     () => this.isActiveMerchant() && this.profileSignal()?.type !== 'GLOBAL',
   );
 
+  /** Active merchants of every type, including Global, may load catch-up / upgrade options. */
+  readonly canLoadUpgradeOptions = computed(() => this.isActiveMerchant());
+
   readonly actionableAllocationCount = computed(() => {
     const handoverActionable = this.allocationsSignal().filter(
       (a) => MerchantService.canRequestHandover(a) || MerchantService.canConfirmHandoverReceipt(a),
@@ -907,6 +915,46 @@ export class MerchantService {
     requestedQuantity: number,
   ): InventoryAdjustmentType {
     return requestedQuantity >= authorizedQuantity ? 'INCREASE' : 'DECREASE';
+  }
+
+  /** Maps API `maxRequestQuantity`. A finite number is the cap; null/missing means no cap. */
+  static mapMaxRequestQuantity(raw: unknown): number | null {
+    if (raw == null || raw === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  /** Request-form max: the API cap when it is a number, otherwise the default 10000 ceiling. */
+  static resolveStockRequestMax(maxRequestQuantity: number | null | undefined): number {
+    return typeof maxRequestQuantity === 'number' && Number.isFinite(maxRequestQuantity)
+      ? maxRequestQuantity
+      : DEFAULT_STOCK_REQUEST_MAX;
+  }
+
+  static hasFeeCatchUp(upgradeAmount: number | null | undefined): boolean {
+    return (upgradeAmount ?? 0) > 0;
+  }
+
+  /**
+   * Profile category section: Regional/National keep the upgrade UI.
+   * Global only sees it when they still owe the current fee.
+   */
+  static shouldShowMerchantCategorySection(params: {
+    canUpgradeCategory: boolean;
+    isActiveMerchant: boolean;
+    upgradeAmount: number | null | undefined;
+  }): boolean {
+    if (params.canUpgradeCategory) return true;
+    return params.isActiveMerchant && MerchantService.hasFeeCatchUp(params.upgradeAmount);
+  }
+
+  static shouldShowUpgradeBanner(params: {
+    canUpgradeCategory: boolean;
+    hasEligibleUpgrades: boolean;
+    upgradeAmount: number | null | undefined;
+  }): boolean {
+    if (MerchantService.hasFeeCatchUp(params.upgradeAmount)) return true;
+    return params.canUpgradeCategory && params.hasEligibleUpgrades;
   }
 
   static inventoryAdjustmentStatusLabel(status: InventoryAdjustmentDisputeStatus): string {
@@ -2943,6 +2991,9 @@ export class MerchantService {
         raw['pendingRequestedQuantity'] != null || raw['pending_requested_quantity'] != null
           ? Number(raw['pendingRequestedQuantity'] ?? raw['pending_requested_quantity'])
           : null,
+      maxRequestQuantity: MerchantService.mapMaxRequestQuantity(
+        raw['maxRequestQuantity'] ?? raw['max_request_quantity'],
+      ),
     };
   }
 

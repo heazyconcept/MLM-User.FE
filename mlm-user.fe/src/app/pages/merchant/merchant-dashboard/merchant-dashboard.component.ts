@@ -33,6 +33,7 @@ export class MerchantDashboardComponent implements OnInit {
   merchantStatus = this.merchantService.merchantStatus;
   isActiveMerchant = this.merchantService.isActiveMerchant;
   canUpgradeCategory = this.merchantService.canUpgradeCategory;
+  canLoadUpgradeOptions = this.merchantService.canLoadUpgradeOptions;
   needsPayment = this.merchantService.needsPayment;
   canReapplyAsMerchant = this.merchantService.canReapplyAsMerchant;
   isAwaitingAdminApproval = this.merchantService.isAwaitingAdminApproval;
@@ -45,12 +46,17 @@ export class MerchantDashboardComponent implements OnInit {
 
   barsAnimated = false;
   hasUpgradeOptions = signal(false);
+  feeCatchUpAmount = signal<number | null>(null);
   recentMovements = signal<MerchantInventoryMovement[]>([]);
   recentMovementsLoading = signal(false);
   recentMovementsNotAvailable = signal(false);
 
-  showUpgradeBanner = computed(
-    () => this.canUpgradeCategory() && this.hasUpgradeOptions(),
+  showUpgradeBanner = computed(() =>
+    MerchantService.shouldShowUpgradeBanner({
+      canUpgradeCategory: this.canUpgradeCategory(),
+      hasEligibleUpgrades: this.hasUpgradeOptions(),
+      upgradeAmount: this.feeCatchUpAmount(),
+    }),
   );
 
   summaryCurrency = computed(
@@ -333,13 +339,10 @@ export class MerchantDashboardComponent implements OnInit {
       });
       this.loadRecentMovements();
       this.merchantService.fetchHandoverRequests();
-      if (this.canUpgradeCategory()) {
+      if (this.canLoadUpgradeOptions()) {
         this.merchantService.fetchUpgradeOptions({ silent: true }).subscribe((opts) => {
-          this.hasUpgradeOptions.set(
-            !!opts &&
-              (opts.eligibleUpgrades.length > 0 ||
-                (opts.packageBalance?.upgradeAmount ?? 0) > 0),
-          );
+          this.hasUpgradeOptions.set(!!opts && opts.eligibleUpgrades.length > 0);
+          this.feeCatchUpAmount.set(opts?.packageBalance?.upgradeAmount ?? null);
           this.cdr.markForCheck();
         });
       }

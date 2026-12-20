@@ -89,6 +89,8 @@ export class MerchantProfileComponent implements OnInit {
   actionLoading = this.merchantService.actionLoading;
   error = this.merchantService.error;
   canUpgradeCategory = this.merchantService.canUpgradeCategory;
+  canLoadUpgradeOptions = this.merchantService.canLoadUpgradeOptions;
+  isActiveMerchant = this.merchantService.isActiveMerchant;
   displayCurrency = this.userService.displayCurrency;
 
   businessName = signal('');
@@ -174,10 +176,30 @@ export class MerchantProfileComponent implements OnInit {
   feeCatchUpType = computed(() => this.upgradeOptions()?.currentType ?? null);
 
   showUpgradeSection = computed(() => {
-    if (!this.canUpgradeCategory()) return false;
     const opts = this.upgradeOptions();
     if (opts == null) return false;
-    return opts.eligibleUpgrades.length > 0 || this.hasFeeCatchUp();
+    if (this.hasFeeCatchUp()) return true;
+    if (!this.canUpgradeCategory()) return false;
+    return opts.eligibleUpgrades.length > 0;
+  });
+
+  showCategorySection = computed(() => {
+    if (
+      MerchantService.shouldShowMerchantCategorySection({
+        canUpgradeCategory: this.canUpgradeCategory(),
+        isActiveMerchant: this.isActiveMerchant(),
+        upgradeAmount: this.feeCatchUpBalance()?.upgradeAmount,
+      })
+    ) {
+      return true;
+    }
+
+    // Global: keep the section mounted while options load or a catch-up payment just succeeded.
+    return (
+      this.isActiveMerchant() &&
+      !this.canUpgradeCategory() &&
+      (this.isLoadingUpgradeOptions() || !!this.upgradeSuccessMessage())
+    );
   });
 
   constructor() {
@@ -208,7 +230,7 @@ export class MerchantProfileComponent implements OnInit {
   ngOnInit(): void {
     this.handleGatewayVerification();
     this.merchantService.fetchProfile$().subscribe(() => {
-      if (this.canUpgradeCategory()) {
+      if (this.canLoadUpgradeOptions()) {
         this.loadUpgradeOptions();
         this.merchantService.fetchCategoryConfig();
       }
@@ -446,7 +468,7 @@ export class MerchantProfileComponent implements OnInit {
 
   private refreshAfterUpgrade(): void {
     this.merchantService.fetchProfile$().subscribe(() => {
-      if (this.canUpgradeCategory()) {
+      if (this.canLoadUpgradeOptions()) {
         this.loadUpgradeOptions();
       }
       this.cdr.markForCheck();

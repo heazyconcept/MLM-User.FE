@@ -972,7 +972,7 @@
             [ngModel]="stockRequestQuantity()"
             (ngModelChange)="stockRequestQuantity.set($event ?? 1)"
             [min]="1"
-            [max]="10000"
+            [max]="stockRequestMax()"
             [showButtons]="true"
             inputId="stock-request-qty"
             styleClass="inventory-qty-input w-full">
