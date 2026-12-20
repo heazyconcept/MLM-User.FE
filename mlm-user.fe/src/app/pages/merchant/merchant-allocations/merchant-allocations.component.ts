@@ -165,12 +165,20 @@ export class MerchantAllocationsComponent implements OnInit {
     () => this.merchantService.actionableAllocationCount() > 0,
   );
 
+  readonly stockRequestMax = computed(() => {
+    const productId = this.selectedAllocation()?.productId;
+    const item = productId
+      ? this.merchantService.inventory().find((row) => row.productId === productId)
+      : undefined;
+    return MerchantService.resolveStockRequestMax(item?.maxRequestQuantity);
+  });
+
   readonly canSubmitStockRequest = computed(() => {
     const alloc = this.selectedAllocation();
     if (!alloc?.productId || this.hasPendingStockRequest(alloc.productId)) return false;
     if (!this.isStockRequestAvailable(alloc.productId)) return false;
     const qty = this.stockRequestQuantity();
-    return Number.isInteger(qty) && qty >= 1 && qty <= 10000;
+    return Number.isInteger(qty) && qty >= 1 && qty <= this.stockRequestMax();
   });
 
   ngOnInit(): void {
@@ -346,7 +354,8 @@ export class MerchantAllocationsComponent implements OnInit {
     this.stockRequestFormError.set(null);
     this.stockRequestSuccessMessage.set(null);
     this.merchantService.clearError();
-    this.stockRequestQuantity.set(Math.max(1, Math.min(10000, alloc.quantity || 1)));
+    const max = this.stockRequestMax();
+    this.stockRequestQuantity.set(Math.max(1, Math.min(max, alloc.quantity || 1)));
     this.stockRequestNotes.set('');
     this.stockRequestModalVisible.set(true);
   }

@@ -1103,6 +1103,9 @@ describe('MerchantService — stock top-up requests', () => {
       { message: 'A pending stock request already exists for this product.' },
       { status: 409, statusText: 'Conflict' },
     );
+
+    const inventoryReq = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    inventoryReq.flush({ items: [] });
   });
 
   it('maps source on general allocations list', () => {
@@ -1370,5 +1373,170 @@ describe('MerchantService — unpaid sell list (inventory isActive)', () => {
       },
       eligibleUpgrades: [],
     });
+  });
+
+  it('maps maxRequestQuantity when the API sends a number', () => {
+    service.fetchInventory();
+    const req = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    req.flush({
+      items: [
+        {
+          merchantProductId: 'mp-1',
+          productId: 'p-capped',
+          productName: 'Capped SKU',
+          isActive: true,
+          maxRequestQuantity: 8,
+        },
+      ],
+    });
+
+    expect(service.inventory()[0]?.maxRequestQuantity).toBe(8);
+    expect(MerchantService.resolveStockRequestMax(service.inventory()[0]?.maxRequestQuantity)).toBe(8);
+  });
+
+  it('maps maxRequestQuantity null and keeps the default request ceiling', () => {
+    service.fetchInventory();
+    const req = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    req.flush({
+      items: [
+        {
+          merchantProductId: 'mp-1',
+          productId: 'p-uncapped',
+          productName: 'Uncapped SKU',
+          isActive: true,
+          maxRequestQuantity: null,
+        },
+      ],
+    });
+
+    expect(service.inventory()[0]?.maxRequestQuantity).toBeNull();
+    expect(MerchantService.resolveStockRequestMax(service.inventory()[0]?.maxRequestQuantity)).toBe(
+      10000,
+    );
+  });
+
+  it('treats a missing maxRequestQuantity as no cap', () => {
+    service.fetchInventory();
+    const req = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    req.flush({
+      items: [
+        {
+          merchantProductId: 'mp-1',
+          productId: 'p-legacy',
+          productName: 'Legacy row',
+        },
+      ],
+    });
+
+    expect(service.inventory()[0]?.maxRequestQuantity).toBeNull();
+    expect(MerchantService.resolveStockRequestMax(service.inventory()[0]?.maxRequestQuantity)).toBe(
+      10000,
+    );
+  });
+
+  it('shows the API max-quantity message and refreshes inventory', () => {
+    service.createStockRequest({ productId: 'prod-1', quantity: 9 }).subscribe((res) => {
+      expect(res).toBeNull();
+      expect(service.error()).toBe('You can request at most 8 of this product');
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/merchants/me/stock-requests`);
+    req.flush(
+      { message: 'You can request at most 8 of this product' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+
+    const inventoryReq = httpMock.expectOne(`${baseUrl}/merchants/inventory`);
+    inventoryReq.flush({ items: [] });
+  });
+});
+
+describe('MerchantService — Global fee catch-up visibility', () => {
+  let service: MerchantService;
+  let httpMock: HttpTestingController;
+  const baseUrl = environment.apiUrl;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        MerchantService,
+        ApiService,
+        {
+          provide: UserService,
+          useValue: {
+            displayCurrency: () => 'NGN',
+            markAsMerchant: () => undefined,
+          },
+        },
+      ],
+    });
+
+    service = TestBed.inject(MerchantService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  function loadGlobalProfile(): void {
+    service.fetchProfile();
+    const req = httpMock.expectOne(`${baseUrl}/merchants/me`);
+    req.flush({
+      id: 'merchant-global',
+      userId: 'user-1',
+      type: 'GLOBAL',
+      status: 'ACTIVE',
+      serviceAreas: ['Lagos'],
+      merchantFeePaidAt: '2026-01-01T00:00:00Z',
+    });
+  }
+
+  it('lets a Global merchant load upgrade options without enabling tier upgrades', () => {
+    loadGlobalProfile();
+
+    expect(service.isActiveMerchant()).toBe(true);
+    expect(service.canLoadUpgradeOptions()).toBe(true);
+    expect(service.canUpgradeCategory()).toBe(false);
+  });
+
+  it('shows pay-the-difference for Global when upgradeAmount is greater than 0', () => {
+    loadGlobalProfile();
+
+    expect(
+      MerchantService.shouldShowMerchantCategorySection({
+        canUpgradeCategory: service.canUpgradeCategory(),
+        isActiveMerchant: service.isActiveMerchant(),
+        upgradeAmount: 829000,
+      }),
+    ).toBe(true);
+    expect(
+      MerchantService.shouldShowUpgradeBanner({
+        canUpgradeCategory: service.canUpgradeCategory(),
+        hasEligibleUpgrades: false,
+        upgradeAmount: 829000,
+      }),
+    ).toBe(true);
+  });
+
+  it('hides tier upgrade for Global when upgradeAmount is 0', () => {
+    loadGlobalProfile();
+
+    expect(
+      MerchantService.shouldShowMerchantCategorySection({
+        canUpgradeCategory: service.canUpgradeCategory(),
+        isActiveMerchant: service.isActiveMerchant(),
+        upgradeAmount: 0,
+      }),
+    ).toBe(false);
+    expect(
+      MerchantService.shouldShowUpgradeBanner({
+        canUpgradeCategory: service.canUpgradeCategory(),
+        hasEligibleUpgrades: false,
+        upgradeAmount: 0,
+      }),
+    ).toBe(false);
   });
 });

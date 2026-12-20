@@ -196,13 +196,17 @@ export class MerchantInventoryComponent implements OnInit {
     return true;
   });
 
+  readonly stockRequestMax = computed(() =>
+    MerchantService.resolveStockRequestMax(this.stockRequestItem()?.maxRequestQuantity),
+  );
+
   readonly canSubmitStockRequest = computed(() => {
     const item = this.stockRequestItem();
     if (!item || this.actionLoading()) return false;
     if (!this.inventory().some((row) => row.productId === item.productId && row.isActive)) return false;
     if (this.hasPendingStockRequest(item.productId)) return false;
     const qty = this.stockRequestQuantity();
-    return Number.isInteger(qty) && qty >= 1 && qty <= 10000;
+    return Number.isInteger(qty) && qty >= 1 && qty <= this.stockRequestMax();
   });
 
   ngOnInit(): void {
