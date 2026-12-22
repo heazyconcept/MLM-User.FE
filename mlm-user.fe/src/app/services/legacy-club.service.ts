@@ -60,6 +60,7 @@ import { cyclePeriodCount, isWeeklyCycle } from '../core/utils/legacy-cycle.util
 import { ApiService } from './api.service';
 import { LegacyQualifyCelebrationService } from './legacy-qualify-celebration.service';
 import { UserService } from './user.service';
+import { mapTransferChargeResponse } from '../core/utils/transfer-charge.util';
 
 function unwrapData<T>(raw: unknown): T {
   if (raw && typeof raw === 'object' && 'data' in (raw as object)) {
@@ -442,14 +443,23 @@ export class LegacyClubService {
     };
     if (this.useMocks) {
       return from(legacyClubMockStore.transferCashout(payload)).pipe(
+        map((raw) => this.mapLegacyTransferResult(raw, payload.amount)),
         tap(() => void this.loadMe().subscribe()),
         catchError((err) => throwError(() => (err instanceof LegacyClubHttpError ? err : mapHttpErrorCatch(err)))),
       );
     }
-    return this.api.post<LegacyCashoutTransferResponse>('legacy/cashout/transfer', payload).pipe(
+    return this.api.post<unknown>('legacy/cashout/transfer', payload).pipe(
+      map((raw) => this.mapLegacyTransferResult(raw, payload.amount)),
       tap(() => void this.loadMe().subscribe()),
       catchError((err) => throwError(() => mapHttpErrorCatch(err))),
     );
+  }
+
+  private mapLegacyTransferResult(
+    raw: unknown,
+    requestedAmount: number,
+  ): LegacyCashoutTransferResponse {
+    return mapTransferChargeResponse(raw, requestedAmount);
   }
 
   getVoucher(): Observable<LegacyVoucherResponse> {

@@ -4,6 +4,12 @@ import { map, tap, catchError } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { ModalService } from './modal.service';
 import { resolveWalletErrorMessage } from '../core/utils/wallet-error.util';
+import {
+  creditedTransferAmount,
+  mapTransferChargeResponse,
+  type TransferChargeResult,
+} from '../core/utils/transfer-charge.util';
+import { formatCashoutMoney } from '../core/utils/cashout-charge.util';
 
 // API response types (OpenAPI has no schema; infer from API.md)
 export type WalletType = 'CASH' | 'VOUCHER' | 'AUTOSHIP' | 'REGISTRATION';
@@ -33,9 +39,7 @@ export interface TransferRequest {
   currency: 'NGN' | 'USD';
 }
 
-export interface TransferResponse {
-  transferId: string;
-}
+export interface TransferResponse extends TransferChargeResult {}
 
 export interface FundTransferRequest {
   recipientUsername: string;
@@ -46,9 +50,7 @@ export interface FundTransferRequest {
   pin: string;
 }
 
-export interface FundTransferResponse {
-  transferId: string;
-}
+export interface FundTransferResponse extends TransferChargeResult {}
 
 export interface InsufficientBalanceError {
   error: 'Insufficient balance';
@@ -485,9 +487,7 @@ export class WalletService {
     }
   }
 
-  showTransferSuccessModal(request: TransferRequest): void {
-    const sym = request.currency === 'NGN' ? '₦' : '$';
-    const sourceLabel = this.transferWalletLabel(request.fromWalletType);
+  showTransferSuccessModal(request: TransferRequest, response?: TransferResponse): void {
     const targetLabel = this.transferWalletLabel(request.toWalletType);
     const voucherBridge =
       (request.fromWalletType === 'VOUCHER' && request.toWalletType === 'LEGACY_VOUCHER') ||
@@ -501,10 +501,11 @@ export class WalletService {
         : request.toWalletType === 'LEGACY_CASHOUT'
           ? '/legacy/cashout'
           : '/wallet';
+    const credited = creditedTransferAmount(response, request.amount);
     this.modalService.open(
       'success',
       'Transfer Successful',
-      `${sym}${request.amount.toLocaleString()} has been moved from your ${sourceLabel} wallet to your ${targetLabel} wallet.`,
+      `${formatCashoutMoney(credited, request.currency)} was credited to your ${targetLabel} wallet.`,
       successPath,
     );
   }
@@ -514,11 +515,12 @@ export class WalletService {
     request: TransferRequest,
     options?: { suppressSuccessModal?: boolean },
   ): Observable<TransferResponse> {
-    return this.api.post<TransferResponse>('wallets/transfer', request).pipe(
-      tap(() => {
+    return this.api.post<unknown>('wallets/transfer', request).pipe(
+      map((raw) => mapTransferChargeResponse(raw, request.amount)),
+      tap((response) => {
         this.fetchWallets().subscribe();
         if (!options?.suppressSuccessModal) {
-          this.showTransferSuccessModal(request);
+          this.showTransferSuccessModal(request, response);
         }
       }),
       catchError(err => {
@@ -531,12 +533,14 @@ export class WalletService {
 
   /** POST /wallets/fund-transfer — send funds to another member by username */
   fundTransfer(request: FundTransferRequest): Observable<FundTransferResponse> {
-    return this.api.post<FundTransferResponse>('wallets/fund-transfer', request).pipe(
+    return this.api.post<unknown>('wallets/fund-transfer', request).pipe(
+      map((raw) => mapTransferChargeResponse(raw, request.amount)),
       tap((response) => {
+        const credited = creditedTransferAmount(response, request.amount);
         this.modalService.open(
           'success',
           'Transfer Completed',
-          `Transfer completed. Reference: ${response.transferId}`,
+          `${formatCashoutMoney(credited, request.currency)} was credited to the destination. Reference: ${response.transferId}`,
           '/wallet'
         );
         this.fetchWallets().subscribe();

@@ -272,7 +272,7 @@ describe('LegacyClubService (mocks)', () => {
     const cashout = await firstValueFrom(service.getCashout());
 
     expect(cashout.balance).toBe(cashoutBefore - 4000);
-    expect(voucher.balance).toBe(voucherBefore + 4000);
+    expect(voucher.balance).toBe(voucherBefore + 3800);
     expect(cashout.items[0]?.description).toBe('Move to Legacy product voucher');
     expect(cashout.items[0]?.type).toBe('Debit');
   });
@@ -292,7 +292,7 @@ describe('LegacyClubService (mocks)', () => {
       }),
     );
 
-    expect(legacyClubMockStore.getRegistrationWalletBalance()).toBe(4500);
+    expect(legacyClubMockStore.getRegistrationWalletBalance()).toBe(4325);
     const cashout = await firstValueFrom(service.getCashout());
     expect(cashout.balance).toBe(cashoutBefore - 3500);
     expect(cashout.items[0]?.description).toBe('Move to Registration wallet');

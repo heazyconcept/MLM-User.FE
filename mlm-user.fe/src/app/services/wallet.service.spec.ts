@@ -61,14 +61,20 @@ describe('WalletService', () => {
     const req = httpMock.expectOne(`${baseUrl}/wallets/fund-transfer`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(fundTransferRequest);
-    req.flush({ transferId: 'transfer-123' });
+    req.flush({
+      transferId: 'transfer-123',
+      amount: 5000,
+      feeAmount: 250,
+      netAmount: 4750,
+      feeRate: 0.05,
+    });
 
     flushWalletRefresh();
 
     expect(modalService.open).toHaveBeenCalledWith(
       'success',
       'Transfer Completed',
-      'Transfer completed. Reference: transfer-123',
+      '₦4,750.00 was credited to the destination. Reference: transfer-123',
       '/wallet',
     );
   });
@@ -182,6 +188,39 @@ describe('WalletService', () => {
       'error',
       'Withdrawal Failed',
       'You have a pending withdrawal request. Please wait for it to be processed.',
+    );
+  });
+
+  it('should POST /wallets/transfer and credit the destination net amount', () => {
+    service
+      .transferBetweenWallets({
+        fromWalletType: 'CASH',
+        toWalletType: 'VOUCHER',
+        amount: 20000,
+        currency: 'NGN',
+      })
+      .subscribe((response) => {
+        expect(response.netAmount).toBe(19000);
+        expect(response.feeAmount).toBe(1000);
+      });
+
+    const req = httpMock.expectOne(`${baseUrl}/wallets/transfer`);
+    expect(req.request.body.amount).toBe(20000);
+    req.flush({
+      transferId: 'tr-cash-1',
+      amount: 20000,
+      feeAmount: 1000,
+      netAmount: 19000,
+      feeRate: 0.05,
+    });
+
+    flushWalletRefresh();
+
+    expect(modalService.open).toHaveBeenCalledWith(
+      'success',
+      'Transfer Successful',
+      '₦19,000.00 was credited to your Product Voucher wallet.',
+      '/wallet',
     );
   });
 

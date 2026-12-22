@@ -41,7 +41,9 @@ import { CashoutPolicyService } from '../../../services/cashout-policy.service';
 import type { CashoutPolicy } from '../../../core/models/cashout-policy.model';
 import { CashoutChargePreviewComponent } from '../../../components/cashout-charge-preview/cashout-charge-preview.component';
 import { computeCashoutCharge } from '../../../core/utils/cashout-charge.util';
-import { confirmCashoutCharge } from '../../../core/utils/cashout-confirm.util';
+import { confirmCashoutCharge, confirmTransferCharge } from '../../../core/utils/cashout-confirm.util';
+import { creditedTransferAmount } from '../../../core/utils/transfer-charge.util';
+import { WalletService } from '../../../services/wallet.service';
 import { ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { CashoutHoldCountdownComponent } from '../../../components/cashout-hold-countdown/cashout-hold-countdown.component';
@@ -307,6 +309,15 @@ type ActionStep = 'form' | 'pin';
                       to
                       <strong class="text-mlm-text">{{ transferTargetLabel() }}</strong>.
                     </p>
+                    @if (transferFeeRate() != null) {
+                      <app-cashout-charge-preview
+                        class="mx-auto mt-4 block max-w-sm text-left"
+                        [amount]="transferAmountConfirm()"
+                        [feeRate]="transferFeeRate()!"
+                        [currency]="legacyCashoutCurrency()"
+                        kind="transfer"
+                      />
+                    }
                     <input
                       id="transfer-pin"
                       pInputText
@@ -364,7 +375,8 @@ type ActionStep = 'form' | 'pin';
                   >
                   <p-inputNumber
                     inputId="transfer-amount"
-                    [(ngModel)]="transferAmount"
+                    [ngModel]="transferAmount"
+                    (ngModelChange)="onTransferAmountChange($event)"
                     [min]="1"
                     [max]="balance()"
                     mode="decimal"
@@ -376,6 +388,16 @@ type ActionStep = 'form' | 'pin';
                     <p class="text-xs font-medium text-red-600">{{ transferAmountError() }}</p>
                   }
                 </div>
+
+                @if (showTransferChargePreview()) {
+                  <app-cashout-charge-preview
+                    class="mt-4 block"
+                    [amount]="transferPreviewAmount()"
+                    [feeRate]="transferFeeRate()!"
+                    [currency]="legacyCashoutCurrency()"
+                    kind="transfer"
+                  />
+                }
 
                 <p-button
                   label="Continue"
@@ -432,6 +454,7 @@ export class LegacyCashoutComponent implements OnInit {
   private modalService = inject(ModalService);
   private cashoutPolicyService = inject(CashoutPolicyService);
   private confirmationService = inject(ConfirmationService);
+  private walletService = inject(WalletService);
   private destroyRef = inject(DestroyRef);
 
   balance = signal(0);
@@ -465,6 +488,7 @@ export class LegacyCashoutComponent implements OnInit {
   });
 
   feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? 0.05);
+  transferFeeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
 
   voucherGateBlocked = computed(() => {
     const policy = this.cashoutPolicy();
@@ -499,6 +523,11 @@ export class LegacyCashoutComponent implements OnInit {
 
   withdrawAmount: number | null = null;
   transferAmount: number | null = null;
+  transferAmountValue = signal<number | null>(null);
+  transferPreviewAmount = computed(() => this.transferAmountValue() ?? 0);
+  showTransferChargePreview = computed(
+    () => this.transferFeeRate() != null && (this.transferAmountValue() ?? 0) > 0,
+  );
 
   private readonly allTransferTargets = [
     { label: 'Network Cashout', value: 'CASH' as const },
@@ -632,6 +661,11 @@ export class LegacyCashoutComponent implements OnInit {
 
   onTransferPinChange(value: string): void {
     this.transferPin.set(value.replace(/\D/g, '').slice(0, 4));
+  }
+
+  onTransferAmountChange(value: number | null): void {
+    this.transferAmount = value;
+    this.transferAmountValue.set(value);
   }
 
   canConfirmWithdraw(): boolean {
@@ -797,6 +831,27 @@ export class LegacyCashoutComponent implements OnInit {
       return;
     }
 
+    const rate = this.transferFeeRate();
+    if (rate == null) {
+      this.cashoutPolicyService.getPolicy().subscribe((policy) => {
+        this.cashoutPolicy.set(policy);
+        this.openTransferChargeConfirm(amount, policy.feeRate);
+      });
+      return;
+    }
+    this.openTransferChargeConfirm(amount, rate);
+  }
+
+  private openTransferChargeConfirm(amount: number, feeRate: number): void {
+    confirmTransferCharge(this.confirmationService, {
+      amount,
+      feeRate,
+      currency: this.legacyCashoutCurrency(),
+      accept: () => this.executeTransfer(amount),
+    });
+  }
+
+  private executeTransfer(amount: number): void {
     this.busy.set(true);
     this.legacyClub
       .transferCashout({
@@ -806,15 +861,19 @@ export class LegacyCashoutComponent implements OnInit {
         pin: this.transferPin(),
       })
       .subscribe({
-        next: () => {
+        next: (res) => {
           this.busy.set(false);
           this.transferAmount = null;
+          this.transferAmountValue.set(null);
           this.backFromTransferPin();
           this.reload();
+          this.walletService.fetchWallets().subscribe();
+          this.legacyClub.getVoucher().subscribe({ error: () => undefined });
+          const credited = creditedTransferAmount(res, amount);
           this.modalService.open(
             'success',
             'Transfer complete',
-            `${this.money(amount)} was moved from your Legacy cashout to ${this.transferTargetLabel()}.`,
+            `${this.money(credited)} was credited to ${this.transferTargetLabel()}.`,
           );
         },
         error: (err) => {

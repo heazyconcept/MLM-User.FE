@@ -29,6 +29,7 @@ import {
   LEGACY_ERROR_CODES,
   formatLegacyCashoutTransferLabel,
 } from '../models/legacy-club.models';
+import { computeCashoutCharge } from '../utils/cashout-charge.util';
 
 export interface LegacyMockCartLine {
   productId: string;
@@ -1118,6 +1119,7 @@ export const legacyClubMockStore = {
     if (!body.pin || body.pin.length < 4) {
       return rejectDelay(new LegacyClubHttpError(400, 'INVALID_PIN', 'Invalid PIN.'));
     }
+    const charge = computeCashoutCharge(body.amount, 0.05);
     const nextBalance = state.me.legacyCashout.balance - body.amount;
     state.me = {
       ...state.me,
@@ -1127,12 +1129,12 @@ export const legacyClubMockStore = {
       const voucher = state.me.legacyVoucher ?? { balance: 0, status: 'ACTIVE' as const };
       state.me = {
         ...state.me,
-        legacyVoucher: { ...voucher, balance: voucher.balance + body.amount },
+        legacyVoucher: { ...voucher, balance: voucher.balance + charge.netAmount },
       };
     } else if (body.toWalletType === 'CASH') {
-      state.cashBalance += body.amount;
+      state.cashBalance += charge.netAmount;
     } else if (body.toWalletType === 'REGISTRATION') {
-      state.registrationWalletBalance += body.amount;
+      state.registrationWalletBalance += charge.netAmount;
     }
     state.ledger = [
       {
@@ -1145,7 +1147,13 @@ export const legacyClubMockStore = {
       },
       ...state.ledger,
     ];
-    return delay({ transferId: `tr-${Date.now()}` });
+    return delay({
+      transferId: `tr-${Date.now()}`,
+      amount: charge.amount,
+      feeAmount: charge.feeAmount,
+      netAmount: charge.netAmount,
+      feeRate: 0.05,
+    });
   },
 
   async getVoucher(): Promise<LegacyVoucherResponse> {
@@ -1166,11 +1174,12 @@ export const legacyClubMockStore = {
         new LegacyClubHttpError(400, 'INSUFFICIENT_BALANCE', 'Insufficient CASH balance.'),
       );
     }
+    const charge = computeCashoutCharge(amount, 0.05);
     state.cashBalance -= amount;
     const voucher = state.me.legacyVoucher ?? { balance: 0, status: 'ACTIVE' as const };
     state.me = {
       ...state.me,
-      legacyVoucher: { ...voucher, balance: voucher.balance + amount },
+      legacyVoucher: { ...voucher, balance: voucher.balance + charge.netAmount },
     };
     return delay({ transferId: `fund-${Date.now()}` });
   },

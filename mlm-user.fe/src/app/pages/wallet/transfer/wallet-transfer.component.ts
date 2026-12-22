@@ -1,13 +1,21 @@
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, effect } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { startWith } from 'rxjs';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { DynamicDialogConfig, DynamicDialogRef, DynamicDialogModule } from 'primeng/dynamicdialog';
+import { ConfirmationService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { WalletService, TransferRequest } from '../../../services/wallet.service';
 import { UserService } from '../../../services/user.service';
+import { CashoutPolicyService } from '../../../services/cashout-policy.service';
+import type { CashoutPolicy } from '../../../core/models/cashout-policy.model';
+import { CashoutChargePreviewComponent } from '../../../components/cashout-charge-preview/cashout-charge-preview.component';
+import { confirmTransferCharge } from '../../../core/utils/cashout-confirm.util';
+import { isChargedTransferSource } from '../../../core/utils/transfer-charge.util';
 
 type SourceWallet = 'CASH' | 'REGISTRATION';
 type TargetWallet = 'VOUCHER' | 'REGISTRATION' | 'CASH' | 'LEGACY_VOUCHER' | 'LEGACY_CASHOUT';
@@ -41,7 +49,9 @@ const TARGET_OPTIONS_MAP: Record<SourceWallet, { value: TargetWallet; label: str
     DynamicDialogModule,
     InputNumberModule,
     ButtonModule,
-    SelectModule
+    SelectModule,
+    ConfirmDialogModule,
+    CashoutChargePreviewComponent,
   ],
   template: `
     <div class="space-y-5">
@@ -112,6 +122,15 @@ const TARGET_OPTIONS_MAP: Record<SourceWallet, { value: TargetWallet; label: str
           }
         </div>
 
+        @if (showChargePreview()) {
+          <app-cashout-charge-preview
+            [amount]="amountValue()"
+            [feeRate]="feeRate()!"
+            [currency]="currency()"
+            kind="transfer"
+          />
+        }
+
         <!-- Summary -->
         @if (transferForm.valid) {
           <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-xs space-y-1">
@@ -149,6 +168,7 @@ const TARGET_OPTIONS_MAP: Record<SourceWallet, { value: TargetWallet; label: str
           </p-button>
         </div>
       </form>
+      <p-confirmDialog />
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -159,6 +179,8 @@ export class WalletTransferComponent implements OnInit {
   private fb = inject(FormBuilder);
   private walletService = inject(WalletService);
   private userService = inject(UserService);
+  private cashoutPolicyService = inject(CashoutPolicyService);
+  private confirmationService = inject(ConfirmationService);
 
   private transferCurrency = signal<'NGN' | 'USD'>(this.userService.displayCurrency());
   currency = computed(() => this.transferCurrency());
@@ -192,6 +214,18 @@ export class WalletTransferComponent implements OnInit {
   });
 
   isSubmitting = signal(false);
+  cashoutPolicy = signal<CashoutPolicy | null>(null);
+  feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
+  isCharged = computed(() => isChargedTransferSource(this.fromWalletTypeValue()));
+  amountValue = toSignal(
+    this.transferForm.get('amount')!.valueChanges.pipe(
+      startWith(this.transferForm.get('amount')!.value),
+    ),
+    { initialValue: this.transferForm.get('amount')!.value as number | null },
+  );
+  showChargePreview = computed(
+    () => this.isCharged() && this.feeRate() != null && (this.amountValue() ?? 0) > 0,
+  );
 
   selectedTargetLabel = computed(() => {
     const val = this.toWalletTypeValue();
@@ -257,6 +291,8 @@ export class WalletTransferComponent implements OnInit {
     if (incomingCurrency === 'NGN' || incomingCurrency === 'USD') {
       this.transferCurrency.set(incomingCurrency);
     }
+
+    this.cashoutPolicyService.getPolicy().subscribe((policy) => this.cashoutPolicy.set(policy));
   }
 
   onSubmit() {
@@ -268,8 +304,6 @@ export class WalletTransferComponent implements OnInit {
     const { fromWalletType, toWalletType, amount } = this.transferForm.value;
     if (!fromWalletType || !toWalletType || !amount || amount <= 0) return;
 
-    this.isSubmitting.set(true);
-
     const request: TransferRequest = {
       fromWalletType,
       toWalletType,
@@ -277,6 +311,33 @@ export class WalletTransferComponent implements OnInit {
       currency: this.transferCurrency()
     };
 
+    if (this.isCharged()) {
+      const rate = this.feeRate();
+      if (rate == null) {
+        this.cashoutPolicyService.getPolicy().subscribe((policy) => {
+          this.cashoutPolicy.set(policy);
+          this.openChargeConfirm(request, policy.feeRate);
+        });
+        return;
+      }
+      this.openChargeConfirm(request, rate);
+      return;
+    }
+
+    this.executeTransfer(request);
+  }
+
+  private openChargeConfirm(request: TransferRequest, feeRate: number): void {
+    confirmTransferCharge(this.confirmationService, {
+      amount: request.amount,
+      feeRate,
+      currency: request.currency,
+      accept: () => this.executeTransfer(request),
+    });
+  }
+
+  private executeTransfer(request: TransferRequest): void {
+    this.isSubmitting.set(true);
     this.walletService.transferBetweenWallets(request).subscribe({
       next: () => {
         this.isSubmitting.set(false);
