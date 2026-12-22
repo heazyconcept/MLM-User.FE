@@ -53,3 +53,18 @@ export function formatCashoutConfirmMessage(
     `Amount that will hit the bank: ${formatCashoutMoney(breakdown.netAmount, currency)}`,
   ].join('\n');
 }
+
+/** Three-line copy for charged wallet-transfer confirm dialogs. */
+export function formatTransferConfirmMessage(
+  amount: number,
+  feeRate: number,
+  currency: 'NGN' | 'USD',
+): string {
+  const breakdown = computeCashoutCharge(amount, feeRate);
+  const pct = formatCashoutPercent(feeRate);
+  return [
+    `You are transferring: ${formatCashoutMoney(breakdown.amount, currency)}`,
+    `Admin charge (${pct}): ${formatCashoutMoney(breakdown.feeAmount, currency)}`,
+    `Amount the destination receives: ${formatCashoutMoney(breakdown.netAmount, currency)}`,
+  ].join('\n');
+}

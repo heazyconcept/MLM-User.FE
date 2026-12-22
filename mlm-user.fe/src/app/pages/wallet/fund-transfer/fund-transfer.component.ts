@@ -7,10 +7,13 @@ import {
   computed,
   effect,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
+import { startWith } from 'rxjs';
 import { RouterModule } from '@angular/router';
+import { ConfirmationService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ButtonModule } from 'primeng/button';
@@ -30,6 +33,11 @@ import {
   WALLET_TYPE_LABELS,
   type FundTransferSourceWallet,
 } from '../../../core/constants/fund-transfer.constants';
+import { CashoutPolicyService } from '../../../services/cashout-policy.service';
+import type { CashoutPolicy } from '../../../core/models/cashout-policy.model';
+import { CashoutChargePreviewComponent } from '../../../components/cashout-charge-preview/cashout-charge-preview.component';
+import { confirmTransferCharge } from '../../../core/utils/cashout-confirm.util';
+import { isChargedTransferSource } from '../../../core/utils/transfer-charge.util';
 
 @Component({
   selector: 'app-fund-transfer',
@@ -43,6 +51,8 @@ import {
     SelectModule,
     MessageModule,
     InputTextModule,
+    ConfirmDialogModule,
+    CashoutChargePreviewComponent,
   ],
   templateUrl: './fund-transfer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +62,8 @@ export class FundTransferComponent implements OnInit {
   private walletService = inject(WalletService);
   private userService = inject(UserService);
   private authService = inject(AuthService);
+  private cashoutPolicyService = inject(CashoutPolicyService);
+  private confirmationService = inject(ConfirmationService);
 
   isLoading = signal(true);
   isSubmitting = signal(false);
@@ -116,6 +128,19 @@ export class FundTransferComponent implements OnInit {
     () => this.isImpersonating() || this.isCashLocked() || this.isSubmitting(),
   );
 
+  cashoutPolicy = signal<CashoutPolicy | null>(null);
+  feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
+  isCharged = computed(() => isChargedTransferSource(this.fromWalletTypeValue()));
+  amountValue = toSignal(
+    this.transferForm.get('amount')!.valueChanges.pipe(
+      startWith(this.transferForm.get('amount')!.value),
+    ),
+    { initialValue: this.transferForm.get('amount')!.value as number | null },
+  );
+  showChargePreview = computed(
+    () => this.isCharged() && this.feeRate() != null && (this.amountValue() ?? 0) > 0,
+  );
+
   constructor() {
     this.transferForm
       .get('fromWalletType')!
@@ -169,6 +194,7 @@ export class FundTransferComponent implements OnInit {
       next: () => this.isLoading.set(false),
       error: () => this.isLoading.set(false),
     });
+    this.cashoutPolicyService.getPolicy().subscribe((policy) => this.cashoutPolicy.set(policy));
   }
 
   private selfTransferValidator(control: AbstractControl): ValidationErrors | null {
@@ -211,6 +237,32 @@ export class FundTransferComponent implements OnInit {
       pin,
     };
 
+    if (this.isCharged()) {
+      const rate = this.feeRate();
+      if (rate == null) {
+        this.cashoutPolicyService.getPolicy().subscribe((policy) => {
+          this.cashoutPolicy.set(policy);
+          this.openChargeConfirm(request, policy.feeRate);
+        });
+        return;
+      }
+      this.openChargeConfirm(request, rate);
+      return;
+    }
+
+    this.executeTransfer(request);
+  }
+
+  private openChargeConfirm(request: FundTransferRequest, feeRate: number): void {
+    confirmTransferCharge(this.confirmationService, {
+      amount: request.amount,
+      feeRate,
+      currency: request.currency,
+      accept: () => this.executeTransfer(request),
+    });
+  }
+
+  private executeTransfer(request: FundTransferRequest): void {
     this.isSubmitting.set(true);
     this.walletService.fundTransfer(request).subscribe({
       next: () => {

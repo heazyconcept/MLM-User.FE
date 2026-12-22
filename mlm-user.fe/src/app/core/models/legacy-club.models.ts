@@ -391,6 +391,10 @@ export interface LegacyCashoutTransferRequest {
 
 export interface LegacyCashoutTransferResponse {
   transferId: string;
+  amount: number;
+  feeAmount: number;
+  netAmount: number;
+  feeRate: number;
 }
 
 export interface LegacyVoucherLedgerItem {

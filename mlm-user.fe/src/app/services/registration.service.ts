@@ -2,6 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { ApiService } from './api.service';
+import {
+  mapTransferChargeResponse,
+  type TransferChargeResult,
+} from '../core/utils/transfer-charge.util';
 
 export interface RegistrationWallet {
   walletId: string;
@@ -12,9 +16,7 @@ export interface RegistrationWallet {
   balance: number;
 }
 
-export interface TransferToRegistrationResponse {
-  transferId: string;
-}
+export interface TransferToRegistrationResponse extends TransferChargeResult {}
 
 export interface ActivateResponse {
   activated: boolean;
@@ -107,11 +109,7 @@ export class RegistrationService {
         amount,
         currency,
       })
-      .pipe(
-        map((res) => ({
-          transferId: String(res['transferId'] ?? res['transfer_id'] ?? ''),
-        })),
-      );
+      .pipe(map((res) => mapTransferChargeResponse(res, amount)));
   }
 
   activate(): Observable<ActivateResponse> {

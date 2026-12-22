@@ -12,6 +12,10 @@
       <p-message severity="error" [text]="errorMessage()!" class="w-full mb-4"></p-message>
     }
 
+    @if (successMessage()) {
+      <p-message severity="success" [text]="successMessage()!" class="w-full mb-4"></p-message>
+    }
+
     @if (registrationWallet(); as wallet) {
       <div class="bg-slate-50 rounded-xl p-4 mb-6">
         <p class="text-xs font-medium text-slate-500 mb-1">Registration wallet balance</p>
@@ -49,6 +53,15 @@
           </div>
           @if (transferForm.get('amount')?.invalid && transferForm.get('amount')?.touched) {
             <small class="text-red-500 text-xs">Enter a valid amount</small>
+          }
+          @if (showChargePreview()) {
+            <app-cashout-charge-preview
+              class="mt-3 block"
+              [amount]="amountValue()"
+              [feeRate]="feeRate()!"
+              [currency]="transferCurrency() ?? 'NGN'"
+              kind="transfer"
+            />
           }
           <p-button
             type="submit"
@@ -92,4 +105,5 @@
       </a>
     </p>
   </div>
+  <p-confirmDialog />
 </div>
