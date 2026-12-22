@@ -33,11 +33,9 @@ import {
   WALLET_TYPE_LABELS,
   type FundTransferSourceWallet,
 } from '../../../core/constants/fund-transfer.constants';
-import { CashoutPolicyService } from '../../../services/cashout-policy.service';
-import type { CashoutPolicy } from '../../../core/models/cashout-policy.model';
 import { CashoutChargePreviewComponent } from '../../../components/cashout-charge-preview/cashout-charge-preview.component';
 import { confirmTransferCharge } from '../../../core/utils/cashout-confirm.util';
-import { isChargedTransferSource } from '../../../core/utils/transfer-charge.util';
+import { isChargedTransferSource, TRANSFER_FEE_RATE } from '../../../core/utils/transfer-charge.util';
 
 @Component({
   selector: 'app-fund-transfer',
@@ -62,7 +60,6 @@ export class FundTransferComponent implements OnInit {
   private walletService = inject(WalletService);
   private userService = inject(UserService);
   private authService = inject(AuthService);
-  private cashoutPolicyService = inject(CashoutPolicyService);
   private confirmationService = inject(ConfirmationService);
 
   isLoading = signal(true);
@@ -128,8 +125,7 @@ export class FundTransferComponent implements OnInit {
     () => this.isImpersonating() || this.isCashLocked() || this.isSubmitting(),
   );
 
-  cashoutPolicy = signal<CashoutPolicy | null>(null);
-  feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
+  feeRate = computed(() => TRANSFER_FEE_RATE);
   isCharged = computed(() => isChargedTransferSource(this.fromWalletTypeValue()));
   amountValue = toSignal(
     this.transferForm.get('amount')!.valueChanges.pipe(
@@ -138,7 +134,7 @@ export class FundTransferComponent implements OnInit {
     { initialValue: this.transferForm.get('amount')!.value as number | null },
   );
   showChargePreview = computed(
-    () => this.isCharged() && this.feeRate() != null && (this.amountValue() ?? 0) > 0,
+    () => this.isCharged() && (this.amountValue() ?? 0) > 0,
   );
 
   constructor() {
@@ -194,7 +190,6 @@ export class FundTransferComponent implements OnInit {
       next: () => this.isLoading.set(false),
       error: () => this.isLoading.set(false),
     });
-    this.cashoutPolicyService.getPolicy().subscribe((policy) => this.cashoutPolicy.set(policy));
   }
 
   private selfTransferValidator(control: AbstractControl): ValidationErrors | null {
@@ -238,15 +233,7 @@ export class FundTransferComponent implements OnInit {
     };
 
     if (this.isCharged()) {
-      const rate = this.feeRate();
-      if (rate == null) {
-        this.cashoutPolicyService.getPolicy().subscribe((policy) => {
-          this.cashoutPolicy.set(policy);
-          this.openChargeConfirm(request, policy.feeRate);
-        });
-        return;
-      }
-      this.openChargeConfirm(request, rate);
+      this.openChargeConfirm(request, this.feeRate());
       return;
     }
 

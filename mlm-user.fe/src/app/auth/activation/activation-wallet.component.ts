@@ -21,11 +21,9 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { RegistrationService, type RegistrationWallet } from '../../services/registration.service';
 import { WalletService } from '../../services/wallet.service';
 import { UserService } from '../../services/user.service';
-import { CashoutPolicyService } from '../../services/cashout-policy.service';
-import type { CashoutPolicy } from '../../core/models/cashout-policy.model';
 import { CashoutChargePreviewComponent } from '../../components/cashout-charge-preview/cashout-charge-preview.component';
 import { confirmTransferCharge } from '../../core/utils/cashout-confirm.util';
-import { creditedTransferAmount } from '../../core/utils/transfer-charge.util';
+import { creditedTransferAmount, TRANSFER_FEE_RATE } from '../../core/utils/transfer-charge.util';
 import { formatCashoutMoney } from '../../core/utils/cashout-charge.util';
 import { getRequiredAmount } from '../../core/constants/registration.constants';
 
@@ -53,7 +51,6 @@ export class ActivationWalletComponent implements OnInit {
   private registrationService = inject(RegistrationService);
   private walletService = inject(WalletService);
   private userService = inject(UserService);
-  private cashoutPolicyService = inject(CashoutPolicyService);
   private confirmationService = inject(ConfirmationService);
 
   registrationWallet = signal<RegistrationWallet | null>(null);
@@ -62,8 +59,7 @@ export class ActivationWalletComponent implements OnInit {
   transferring = signal(false);
   activating = signal(false);
   successMessage = signal<string | null>(null);
-  cashoutPolicy = signal<CashoutPolicy | null>(null);
-  feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
+  feeRate = computed(() => TRANSFER_FEE_RATE);
 
   currencyOptions = [
     { label: 'NGN', value: 'NGN' },
@@ -98,7 +94,7 @@ export class ActivationWalletComponent implements OnInit {
     { initialValue: (this.transferForm.get('currency')!.value ?? 'NGN') as 'NGN' | 'USD' },
   );
   showChargePreview = computed(
-    () => this.feeRate() != null && (this.amountValue() ?? 0) > 0,
+    () => (this.amountValue() ?? 0) > 0,
   );
 
   canActivate = computed(() => {
@@ -110,7 +106,6 @@ export class ActivationWalletComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadData();
-    this.cashoutPolicyService.getPolicy().subscribe((policy) => this.cashoutPolicy.set(policy));
   }
 
   private loadData(): void {
@@ -146,15 +141,7 @@ export class ActivationWalletComponent implements OnInit {
     const { amount, currency } = this.transferForm.value;
     if (amount == null || amount <= 0 || !currency) return;
 
-    const rate = this.feeRate();
-    if (rate == null) {
-      this.cashoutPolicyService.getPolicy().subscribe((policy) => {
-        this.cashoutPolicy.set(policy);
-        this.openChargeConfirm(amount, currency, policy.feeRate);
-      });
-      return;
-    }
-    this.openChargeConfirm(amount, currency, rate);
+    this.openChargeConfirm(amount, currency, this.feeRate());
   }
 
   private openChargeConfirm(amount: number, currency: 'NGN' | 'USD', feeRate: number): void {

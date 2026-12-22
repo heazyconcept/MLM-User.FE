@@ -5,7 +5,6 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmationService } from 'primeng/api';
 import { AuthService } from '../../../services/auth.service';
-import { CashoutPolicyService } from '../../../services/cashout-policy.service';
 import { ModalService } from '../../../services/modal.service';
 import { UserService } from '../../../services/user.service';
 import { WalletService } from '../../../services/wallet.service';
@@ -44,21 +43,6 @@ describe('FundTransferComponent transaction PIN gate', () => {
           useValue: { open: vi.fn() },
         },
         ConfirmationService,
-        {
-          provide: CashoutPolicyService,
-          useValue: {
-            getPolicy: vi.fn().mockReturnValue(
-              of({
-                feeRate: 0.05,
-                voucherLimitNgn: 10000,
-                voucherBalanceNgn: 0,
-                canCashout: true,
-                blockReason: null,
-                payoutNotice: 'Notice',
-              }),
-            ),
-          },
-        },
       ],
     });
 

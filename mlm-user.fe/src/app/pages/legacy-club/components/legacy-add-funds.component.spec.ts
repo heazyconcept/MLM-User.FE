@@ -5,7 +5,6 @@ import { ConfirmationService } from 'primeng/api';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../services/auth.service';
-import { CashoutPolicyService } from '../../../services/cashout-policy.service';
 import { UserService } from '../../../services/user.service';
 import { WalletService } from '../../../services/wallet.service';
 import { LegacyAddFundsComponent } from './legacy-add-funds.component';
@@ -39,21 +38,6 @@ describe('LegacyAddFundsComponent cashout charge', () => {
             transferBetweenWallets,
           },
         },
-        {
-          provide: CashoutPolicyService,
-          useValue: {
-            getPolicy: vi.fn().mockReturnValue(
-              of({
-                feeRate: 0.05,
-                voucherLimitNgn: 10000,
-                voucherBalanceNgn: 0,
-                canCashout: true,
-                blockReason: null,
-                payoutNotice: 'Notice',
-              }),
-            ),
-          },
-        },
       ],
     });
 
@@ -71,6 +55,9 @@ describe('LegacyAddFundsComponent cashout charge', () => {
     component.transferForm.patchValue({ fromWalletType: 'CASH', amount: 20000 });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="transfer-charge-preview"]')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Admin charge (3%)');
+    expect(fixture.nativeElement.textContent).toContain('600.00');
+    expect(fixture.nativeElement.textContent).toContain('19,400.00');
 
     component.transferForm.patchValue({ fromWalletType: 'REGISTRATION', amount: 2000 });
     fixture.detectChanges();
@@ -85,7 +72,9 @@ describe('LegacyAddFundsComponent cashout charge', () => {
 
     component.transfer();
     expect(transferBetweenWallets).not.toHaveBeenCalled();
-    const options = confirm.mock.calls[0][0] as { accept: () => void };
+    const options = confirm.mock.calls[0][0] as { message: string; accept: () => void };
+    expect(options.message).toContain('Admin charge (3%): ₦600.00');
+    expect(options.message).toContain('Amount the destination receives: ₦19,400.00');
     options.accept();
     expect(transferBetweenWallets).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 20000, fromWalletType: 'CASH' }),

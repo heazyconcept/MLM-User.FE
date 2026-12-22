@@ -30,6 +30,7 @@ import {
   formatLegacyCashoutTransferLabel,
 } from '../models/legacy-club.models';
 import { computeCashoutCharge } from '../utils/cashout-charge.util';
+import { TRANSFER_FEE_RATE } from '../utils/transfer-charge.util';
 
 export interface LegacyMockCartLine {
   productId: string;
@@ -1119,7 +1120,7 @@ export const legacyClubMockStore = {
     if (!body.pin || body.pin.length < 4) {
       return rejectDelay(new LegacyClubHttpError(400, 'INVALID_PIN', 'Invalid PIN.'));
     }
-    const charge = computeCashoutCharge(body.amount, 0.05);
+    const charge = computeCashoutCharge(body.amount, TRANSFER_FEE_RATE);
     const nextBalance = state.me.legacyCashout.balance - body.amount;
     state.me = {
       ...state.me,
@@ -1152,7 +1153,7 @@ export const legacyClubMockStore = {
       amount: charge.amount,
       feeAmount: charge.feeAmount,
       netAmount: charge.netAmount,
-      feeRate: 0.05,
+      feeRate: TRANSFER_FEE_RATE,
     });
   },
 
@@ -1174,7 +1175,7 @@ export const legacyClubMockStore = {
         new LegacyClubHttpError(400, 'INSUFFICIENT_BALANCE', 'Insufficient CASH balance.'),
       );
     }
-    const charge = computeCashoutCharge(amount, 0.05);
+    const charge = computeCashoutCharge(amount, TRANSFER_FEE_RATE);
     state.cashBalance -= amount;
     const voucher = state.me.legacyVoucher ?? { balance: 0, status: 'ACTIVE' as const };
     state.me = {

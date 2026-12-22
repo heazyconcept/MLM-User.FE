@@ -32,9 +32,9 @@ describe('cashout-charge.util', () => {
   });
 
   it('formats transfer confirm dialog copy', () => {
-    const message = formatTransferConfirmMessage(20_000, 0.05, 'NGN');
+    const message = formatTransferConfirmMessage(20_000, 0.03, 'NGN');
     expect(message).toContain('You are transferring: ₦20,000.00');
-    expect(message).toContain('Admin charge (5%): ₦1,000.00');
-    expect(message).toContain('Amount the destination receives: ₦19,000.00');
+    expect(message).toContain('Admin charge (3%): ₦600.00');
+    expect(message).toContain('Amount the destination receives: ₦19,400.00');
   });
 });

@@ -22,11 +22,9 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { AuthService } from '../../../services/auth.service';
 import { UserService } from '../../../services/user.service';
 import { WalletService, type TransferRequest, type TransferToWalletType } from '../../../services/wallet.service';
-import { CashoutPolicyService } from '../../../services/cashout-policy.service';
-import type { CashoutPolicy } from '../../../core/models/cashout-policy.model';
 import { CashoutChargePreviewComponent } from '../../../components/cashout-charge-preview/cashout-charge-preview.component';
 import { confirmTransferCharge } from '../../../core/utils/cashout-confirm.util';
-import { isChargedTransferSource } from '../../../core/utils/transfer-charge.util';
+import { isChargedTransferSource, TRANSFER_FEE_RATE } from '../../../core/utils/transfer-charge.util';
 import { LegacyPanelComponent } from './legacy-panel.component';
 
 type SourceWallet = 'CASH' | 'REGISTRATION';
@@ -117,7 +115,7 @@ const SOURCE_OPTIONS: { value: SourceWallet; label: string }[] = [
             @if (showChargePreview()) {
               <app-cashout-charge-preview
                 [amount]="amountValue()"
-                [feeRate]="feeRate()!"
+                [feeRate]="feeRate()"
                 [currency]="currency()"
                 kind="transfer"
               />
@@ -144,7 +142,6 @@ export class LegacyAddFundsComponent implements OnInit {
   private auth = inject(AuthService);
   private userService = inject(UserService);
   private walletService = inject(WalletService);
-  private cashoutPolicyService = inject(CashoutPolicyService);
   private confirmationService = inject(ConfirmationService);
   private destroyRef = inject(DestroyRef);
 
@@ -175,8 +172,7 @@ export class LegacyAddFundsComponent implements OnInit {
     return wallet?.cashBalance ?? 0;
   });
 
-  cashoutPolicy = signal<CashoutPolicy | null>(null);
-  feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
+  feeRate = computed(() => TRANSFER_FEE_RATE);
   isCharged = computed(() => isChargedTransferSource(this.source()));
   amountValue = toSignal(
     this.transferForm.get('amount')!.valueChanges.pipe(
@@ -185,12 +181,11 @@ export class LegacyAddFundsComponent implements OnInit {
     { initialValue: this.transferForm.get('amount')!.value as number | null },
   );
   showChargePreview = computed(
-    () => this.isCharged() && this.feeRate() != null && (this.amountValue() ?? 0) > 0,
+    () => this.isCharged() && (this.amountValue() ?? 0) > 0,
   );
 
   ngOnInit(): void {
     this.walletService.fetchWallets().subscribe();
-    this.cashoutPolicyService.getPolicy().subscribe((policy) => this.cashoutPolicy.set(policy));
     this.transferForm
       .get('fromWalletType')
       ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
@@ -230,15 +225,7 @@ export class LegacyAddFundsComponent implements OnInit {
     };
 
     if (this.isCharged()) {
-      const rate = this.feeRate();
-      if (rate == null) {
-        this.cashoutPolicyService.getPolicy().subscribe((policy) => {
-          this.cashoutPolicy.set(policy);
-          this.openChargeConfirm(request, policy.feeRate);
-        });
-        return;
-      }
-      this.openChargeConfirm(request, rate);
+      this.openChargeConfirm(request, this.feeRate());
       return;
     }
 
