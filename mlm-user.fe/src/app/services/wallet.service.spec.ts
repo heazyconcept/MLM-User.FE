@@ -64,9 +64,9 @@ describe('WalletService', () => {
     req.flush({
       transferId: 'transfer-123',
       amount: 5000,
-      feeAmount: 250,
-      netAmount: 4750,
-      feeRate: 0.05,
+      feeAmount: 150,
+      netAmount: 4850,
+      feeRate: 0.03,
     });
 
     flushWalletRefresh();
@@ -74,7 +74,7 @@ describe('WalletService', () => {
     expect(modalService.open).toHaveBeenCalledWith(
       'success',
       'Transfer Completed',
-      '₦4,750.00 was credited to the destination. Reference: transfer-123',
+      '₦4,850.00 was credited to the destination. Reference: transfer-123',
       '/wallet',
     );
   });
@@ -200,8 +200,8 @@ describe('WalletService', () => {
         currency: 'NGN',
       })
       .subscribe((response) => {
-        expect(response.netAmount).toBe(19000);
-        expect(response.feeAmount).toBe(1000);
+        expect(response.netAmount).toBe(19400);
+        expect(response.feeAmount).toBe(600);
       });
 
     const req = httpMock.expectOne(`${baseUrl}/wallets/transfer`);
@@ -209,9 +209,9 @@ describe('WalletService', () => {
     req.flush({
       transferId: 'tr-cash-1',
       amount: 20000,
-      feeAmount: 1000,
-      netAmount: 19000,
-      feeRate: 0.05,
+      feeAmount: 600,
+      netAmount: 19400,
+      feeRate: 0.03,
     });
 
     flushWalletRefresh();
@@ -219,7 +219,7 @@ describe('WalletService', () => {
     expect(modalService.open).toHaveBeenCalledWith(
       'success',
       'Transfer Successful',
-      '₦19,000.00 was credited to your Product Voucher wallet.',
+      '₦19,400.00 was credited to your Product Voucher wallet.',
       '/wallet',
     );
   });

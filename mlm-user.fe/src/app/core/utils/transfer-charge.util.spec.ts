@@ -3,9 +3,18 @@ import {
   creditedTransferAmount,
   isChargedTransferSource,
   mapTransferChargeResponse,
+  TRANSFER_FEE_RATE,
 } from './transfer-charge.util';
+import { computeCashoutCharge } from './cashout-charge.util';
 
 describe('transfer-charge.util', () => {
+  it('uses a fixed 3% transfer rate', () => {
+    expect(TRANSFER_FEE_RATE).toBe(0.03);
+    const charge = computeCashoutCharge(20_000, TRANSFER_FEE_RATE);
+    expect(charge.feeAmount).toBe(600);
+    expect(charge.netAmount).toBe(19_400);
+  });
+
   it('charges only CASH sources', () => {
     expect(isChargedTransferSource('CASH')).toBe(true);
     expect(isChargedTransferSource('REGISTRATION')).toBe(false);
@@ -18,18 +27,18 @@ describe('transfer-charge.util', () => {
       {
         transferId: 'tr-1',
         amount: 20000,
-        feeAmount: 1000,
-        netAmount: 19000,
-        feeRate: 0.05,
+        feeAmount: 600,
+        netAmount: 19400,
+        feeRate: 0.03,
       },
       20000,
     );
     expect(mapped).toEqual({
       transferId: 'tr-1',
       amount: 20000,
-      feeAmount: 1000,
-      netAmount: 19000,
-      feeRate: 0.05,
+      feeAmount: 600,
+      netAmount: 19400,
+      feeRate: 0.03,
     });
   });
 

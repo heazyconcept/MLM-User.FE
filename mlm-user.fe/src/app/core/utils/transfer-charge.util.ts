@@ -6,6 +6,9 @@ export interface TransferChargeResult {
   feeRate: number;
 }
 
+/** Fixed wallet-transfer charge. Bank cashout still uses GET /withdrawals/cashout-policy. */
+export const TRANSFER_FEE_RATE = 0.03;
+
 export function isChargedTransferSource(fromWalletType: string | null | undefined): boolean {
   return fromWalletType === 'CASH';
 }

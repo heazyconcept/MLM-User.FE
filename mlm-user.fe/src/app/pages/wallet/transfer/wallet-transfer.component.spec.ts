@@ -4,7 +4,6 @@ import { ConfirmationService } from 'primeng/api';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { CashoutPolicyService } from '../../../services/cashout-policy.service';
 import { UserService } from '../../../services/user.service';
 import { WalletService } from '../../../services/wallet.service';
 import { WalletTransferComponent } from './wallet-transfer.component';
@@ -40,21 +39,6 @@ describe('WalletTransferComponent cashout charge', () => {
             transferBetweenWallets,
           },
         },
-        {
-          provide: CashoutPolicyService,
-          useValue: {
-            getPolicy: vi.fn().mockReturnValue(
-              of({
-                feeRate: 0.05,
-                voucherLimitNgn: 10000,
-                voucherBalanceNgn: 20000,
-                canCashout: false,
-                blockReason: 'Voucher too high',
-                payoutNotice: 'Notice',
-              }),
-            ),
-          },
-        },
       ],
     });
 
@@ -64,7 +48,7 @@ describe('WalletTransferComponent cashout charge', () => {
     return { fixture, transferBetweenWallets, confirm };
   }
 
-  it('shows the 5% preview for a Cash source and hides it for Registration', () => {
+  it('shows the 3% preview for a Cash source and hides it for Registration', () => {
     const { fixture } = create();
     const component = fixture.componentInstance;
 
@@ -72,7 +56,9 @@ describe('WalletTransferComponent cashout charge', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="transfer-charge-preview"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('You are transferring');
-    expect(fixture.nativeElement.textContent).toContain('Admin charge (5%)');
+    expect(fixture.nativeElement.textContent).toContain('Admin charge (3%)');
+    expect(fixture.nativeElement.textContent).toContain('600.00');
+    expect(fixture.nativeElement.textContent).toContain('19,400.00');
     expect(fixture.nativeElement.textContent).toContain('Amount the destination receives');
 
     component.transferForm.patchValue({ fromWalletType: 'REGISTRATION', amount: 2000 });
@@ -95,8 +81,8 @@ describe('WalletTransferComponent cashout charge', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     const options = confirm.mock.calls[0][0] as { message: string; accept: () => void };
     expect(options.message).toContain('You are transferring: ₦20,000.00');
-    expect(options.message).toContain('Admin charge (5%): ₦1,000.00');
-    expect(options.message).toContain('Amount the destination receives: ₦19,000.00');
+    expect(options.message).toContain('Admin charge (3%): ₦600.00');
+    expect(options.message).toContain('Amount the destination receives: ₦19,400.00');
 
     options.accept();
     expect(transferBetweenWallets).toHaveBeenCalledWith(

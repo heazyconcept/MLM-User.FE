@@ -42,7 +42,7 @@ import type { CashoutPolicy } from '../../../core/models/cashout-policy.model';
 import { CashoutChargePreviewComponent } from '../../../components/cashout-charge-preview/cashout-charge-preview.component';
 import { computeCashoutCharge } from '../../../core/utils/cashout-charge.util';
 import { confirmCashoutCharge, confirmTransferCharge } from '../../../core/utils/cashout-confirm.util';
-import { creditedTransferAmount } from '../../../core/utils/transfer-charge.util';
+import { creditedTransferAmount, TRANSFER_FEE_RATE } from '../../../core/utils/transfer-charge.util';
 import { WalletService } from '../../../services/wallet.service';
 import { ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -309,15 +309,13 @@ type ActionStep = 'form' | 'pin';
                       to
                       <strong class="text-mlm-text">{{ transferTargetLabel() }}</strong>.
                     </p>
-                    @if (transferFeeRate() != null) {
-                      <app-cashout-charge-preview
-                        class="mx-auto mt-4 block max-w-sm text-left"
-                        [amount]="transferAmountConfirm()"
-                        [feeRate]="transferFeeRate()!"
-                        [currency]="legacyCashoutCurrency()"
-                        kind="transfer"
-                      />
-                    }
+                    <app-cashout-charge-preview
+                      class="mx-auto mt-4 block max-w-sm text-left"
+                      [amount]="transferAmountConfirm()"
+                      [feeRate]="transferFeeRate()"
+                      [currency]="legacyCashoutCurrency()"
+                      kind="transfer"
+                    />
                     <input
                       id="transfer-pin"
                       pInputText
@@ -393,7 +391,7 @@ type ActionStep = 'form' | 'pin';
                   <app-cashout-charge-preview
                     class="mt-4 block"
                     [amount]="transferPreviewAmount()"
-                    [feeRate]="transferFeeRate()!"
+                    [feeRate]="transferFeeRate()"
                     [currency]="legacyCashoutCurrency()"
                     kind="transfer"
                   />
@@ -488,7 +486,7 @@ export class LegacyCashoutComponent implements OnInit {
   });
 
   feeRate = computed(() => this.cashoutPolicy()?.feeRate ?? 0.05);
-  transferFeeRate = computed(() => this.cashoutPolicy()?.feeRate ?? null);
+  transferFeeRate = computed(() => TRANSFER_FEE_RATE);
 
   voucherGateBlocked = computed(() => {
     const policy = this.cashoutPolicy();
@@ -526,7 +524,7 @@ export class LegacyCashoutComponent implements OnInit {
   transferAmountValue = signal<number | null>(null);
   transferPreviewAmount = computed(() => this.transferAmountValue() ?? 0);
   showTransferChargePreview = computed(
-    () => this.transferFeeRate() != null && (this.transferAmountValue() ?? 0) > 0,
+    () => (this.transferAmountValue() ?? 0) > 0,
   );
 
   private readonly allTransferTargets = [
@@ -831,15 +829,7 @@ export class LegacyCashoutComponent implements OnInit {
       return;
     }
 
-    const rate = this.transferFeeRate();
-    if (rate == null) {
-      this.cashoutPolicyService.getPolicy().subscribe((policy) => {
-        this.cashoutPolicy.set(policy);
-        this.openTransferChargeConfirm(amount, policy.feeRate);
-      });
-      return;
-    }
-    this.openTransferChargeConfirm(amount, rate);
+    this.openTransferChargeConfirm(amount, this.transferFeeRate());
   }
 
   private openTransferChargeConfirm(amount: number, feeRate: number): void {
