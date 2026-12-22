@@ -36,7 +36,10 @@ export function confirmTransferCharge(
 ): void {
   confirmationService.confirm({
     header: options.header ?? 'Confirm transfer',
-    message: formatTransferConfirmMessage(options.amount, options.feeRate, options.currency),
+    message: formatTransferConfirmMessage(options.amount, options.feeRate, options.currency).replaceAll(
+      '\n',
+      '<br>',
+    ),
     icon: 'pi pi-wallet',
     acceptLabel: 'Confirm',
     rejectLabel: 'Cancel',
